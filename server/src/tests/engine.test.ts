@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { createDeck, secureShuffle } from '../game/deck.js';
+import { addPlayer, createPlayer, createRoom, playCards, privateSnapshot, publicSnapshot, resolveChallenge, setReady, startGame } from '../game/engine.js';
+import type { GameRoom } from '../game/types.js';
+
+function startedRoom(): GameRoom {
+  const players = ['A', 'B', 'C', 'D'].map((name) => createPlayer(name, name));
+  const room = createRoom(players[0], 'ABC234');
+  players.slice(1).forEach((p) => addPlayer(room, p));
+  players.forEach((p) => setReady(room, p.id, true));
+  startGame(room, 'A');
+  return room;
+}
+
+describe('deck and distribution', () => {
+  it('creates 52 unique cards', () => {
+    const deck = createDeck();
+    expect(deck).toHaveLength(52);
+    expect(new Set(deck.map((c) => `${c.rank}-${c.suit}`)).size).toBe(52);
+  });
+  it('shuffles without losing or duplicating cards', () => {
+    const deck = createDeck();
+    const shuffled = secureShuffle(deck, () => 0);
+    expect(shuffled).toHaveLength(52);
+    expect(new Set(shuffled.map((c) => c.id)).size).toBe(52);
+    expect(shuffled.map((c) => c.id)).not.toEqual(deck.map((c) => c.id));
+  });
+  it('deals all 52 cards across four players', () => {
+    const room = startedRoom();
+    expect(room.players.reduce((sum, p) => sum + p.hand.length, 0)).toBe(52);
+    expect(room.players.map((p) => p.hand.length)).toEqual([13, 13, 13, 13]);
+  });
+});
+
+describe('custom challenge rules', () => {
+  it('when bluff is caught, the player collects and challenger plays next', () => {
+    const room = startedRoom(); const original = room.players[0];
+    const card = original.hand[0];
+    const falseClaim = card.rank === 'K' ? 'Q' : 'K';
+    playCards(room, 'A', [card.id], falseClaim, 1000);
+    const result = resolveChallenge(room, 'B');
+    expect(result.truthful).toBe(false);
+    expect(result.collectorId).toBe('A');
+    expect(result.nextPlayerId).toBe('B');
+    expect(original.hand.some((c) => c.id === card.id)).toBe(true);
+  });
+  it('when claim is truthful, challenger collects and original player plays next', () => {
+    const room = startedRoom(); const original = room.players[0];
+    const card = original.hand[0];
+    playCards(room, 'A', [card.id], card.rank, 1000);
+    const result = resolveChallenge(room, 'B');
+    expect(result.truthful).toBe(true);
+    expect(result.collectorId).toBe('B');
+    expect(result.nextPlayerId).toBe('A');
+  });
+  it('lets the next player continue playing instead of being forced to challenge', () => {
+    const room = startedRoom();
+    const firstCard = room.players[0].hand[0];
+    playCards(room, 'A', [firstCard.id], 'K', 1000);
+
+    expect(room.currentPlayerId).toBe('B');
+    expect(room.challengeEndsAt).toBe(11000);
+
+    const secondCard = room.players[1].hand[0];
+    expect(() => playCards(room, 'B', [secondCard.id], 'Q', 2000)).not.toThrow();
+
+    // The second play becomes the latest challengeable batch; the pile keeps
+    // both players' face-down cards.
+    expect(room.currentPlayerId).toBe('C');
+    expect(room.discardPile).toHaveLength(2);
+    expect(room.latestBatch?.playerId).toBe('B');
+    expect(room.latestBatch?.cards).toHaveLength(1);
+    expect(room.challengeEndsAt).toBe(12000);
+  });
+});
+
+
+describe('pile collection updates the private hand', () => {
+  it('sends every collected card face to the collector and appends them after existing cards', () => {
+    const room = startedRoom();
+    const original = room.players[0];
+    const challenger = room.players[1];
+    const originalCard = original.hand[0];
+    const challengerExistingIds = challenger.hand.map((card) => card.id);
+    const claimedRank = originalCard.rank === 'K' ? 'Q' : 'K';
+
+    playCards(room, original.id, [originalCard.id], claimedRank, 1000);
+    const result = resolveChallenge(room, challenger.id);
+
+    expect(result.collectorId).toBe(challenger.id);
+    const privateState = privateSnapshot(room, challenger.id);
+    expect(privateState.hand).toHaveLength(challengerExistingIds.length + 1);
+    expect(privateState.hand.slice(0, challengerExistingIds.length).map((card) => card.id))
+      .toEqual(challengerExistingIds);
+    expect(privateState.hand.at(-1)?.id).toBe(originalCard.id);
+    expect(privateState.hand.at(-1)?.rank).toBe(originalCard.rank);
+    expect(privateState.hand.at(-1)?.suit).toBe(originalCard.suit);
+  });
+
+  it('restores all cards to the bluffer hand when the bluff is caught', () => {
+    const room = startedRoom();
+    const bluffer = room.players[0];
+    const challenger = room.players[1];
+    const playedCard = bluffer.hand[0];
+    const beforeCount = bluffer.hand.length;
+    const claimedRank = playedCard.rank === 'K' ? 'Q' : 'K';
+
+    playCards(room, bluffer.id, [playedCard.id], claimedRank, 1000);
+    resolveChallenge(room, challenger.id);
+
+    const privateState = privateSnapshot(room, bluffer.id);
+    expect(privateState.hand).toHaveLength(beforeCount);
+    expect(privateState.hand.some((card) =>
+      card.id === playedCard.id && card.rank === playedCard.rank && card.suit === playedCard.suit
+    )).toBe(true);
+  });
+});
+
+describe('privacy projection', () => {
+  it('public state contains counts and anonymous slots, never card faces', () => {
+    const room = startedRoom();
+    const json = JSON.stringify(publicSnapshot(room));
+    expect(json).not.toMatch(/"rank"\s*:/);
+    expect(json).not.toMatch(/"suit"\s*:/);
+    expect(publicSnapshot(room).players[0].cardCount).toBe(13);
+    expect(publicSnapshot(room).players[0].handSlots).toHaveLength(13);
+  });
+});

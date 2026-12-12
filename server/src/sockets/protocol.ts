@@ -1,0 +1,5 @@
+export const EVENTS = {
+  ROOM_CREATE: 'room:create', ROOM_JOIN: 'room:join', ROOM_READY: 'room:ready', ROOM_START: 'room:start',
+  HAND_REORDER: 'hand:reorder', CARD_PLAY: 'card:play', CHALLENGE: 'game:challenge',
+  ROOM_STATE: 'room:state', PRIVATE_STATE: 'room:private-state', ERROR: 'app:error'
+} as const;

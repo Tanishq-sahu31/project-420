@@ -1,0 +1,143 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import type { Card, Rank, PublicGameSnapshot, PrivateGameSnapshot } from '@project420/shared';
+import { createDeck, secureShuffle } from './deck.js';
+import { distributeCards } from './distribution.js';
+import type { GamePlayer, GameRoom, PlayedBatch } from './types.js';
+
+const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function generateRoomCode(length = 6): string {
+  const bytes = randomBytes(length);
+  return [...bytes].map((b) => ROOM_ALPHABET[b % ROOM_ALPHABET.length]).join('');
+}
+export function createPlayer(username: string, id: string = randomUUID()): GamePlayer {
+  return { id, username: username.trim().slice(0, 24), hand: [], handOrder: [], ready: false, connected: true, sessionToken: randomBytes(32).toString('hex') };
+}
+export function createRoom(host: GamePlayer, code = generateRoomCode(), challengeSeconds = 10): GameRoom {
+  if (challengeSeconds < 5 || challengeSeconds > 30) throw new Error('Challenge duration must be between 5 and 30 seconds');
+  return { code, hostId: host.id, status: 'lobby', players: [host], currentPlayerId: null, discardPile: [], latestBatch: null, challengeEndsAt: null, challengeSeconds, winnerId: null, turnDirection: 1, createdAt: Date.now() };
+}
+export function addPlayer(room: GameRoom, player: GamePlayer): void {
+  if (room.status !== 'lobby') throw new Error('Game has already started');
+  if (room.players.length >= 6) throw new Error('Room is full');
+  if (room.players.some((p) => p.id === player.id)) throw new Error('Player is already in this room');
+  room.players.push(player);
+}
+export function setReady(room: GameRoom, playerId: string, ready: boolean): void {
+  requirePlayer(room, playerId).ready = ready;
+}
+export function startGame(room: GameRoom, startingPlayerId?: string): void {
+  if (room.status !== 'lobby') throw new Error('Room is not in the lobby');
+  if (room.players.length < 2) throw new Error('At least 2 players are required');
+  if (room.players.some((p) => !p.ready)) throw new Error('All players must be ready');
+  distributeCards(secureShuffle(createDeck()), room.players);
+  room.status = 'playing';
+  room.currentPlayerId = startingPlayerId && room.players.some((p) => p.id === startingPlayerId) ? startingPlayerId : room.players[0].id;
+}
+export function reorderHand(room: GameRoom, playerId: string, orderedCardIds: string[]): void {
+  const player = requirePlayer(room, playerId);
+  if (room.status !== 'playing') throw new Error('Game is not active');
+  if (orderedCardIds.length !== player.hand.length || new Set(orderedCardIds).size !== orderedCardIds.length) throw new Error('Invalid hand order');
+  const owned = new Set(player.hand.map((c) => c.id));
+  if (orderedCardIds.some((id) => !owned.has(id))) throw new Error('Hand order contains a card not owned by this player');
+  player.handOrder = [...orderedCardIds];
+  player.hand = orderedCardIds.map((id) => player.hand.find((c) => c.id === id)!);
+}
+export function playCards(room: GameRoom, playerId: string, cardIds: string[], claimedRank: Rank, now = Date.now()): void {
+  assertActiveTurn(room, playerId);
+  // The player after the latest play may either challenge that play or continue
+  // by playing cards. Playing continues the pile and replaces the pending claim.
+  // The previous claim is then accepted implicitly (no challenge was called).
+  if (!cardIds.length || cardIds.length > 4 || new Set(cardIds).size !== cardIds.length) throw new Error('Play between 1 and 4 distinct cards');
+  const player = requirePlayer(room, playerId);
+  const selected = new Set(cardIds);
+  if (cardIds.some((id) => !player.hand.some((card) => card.id === id))) throw new Error('You can only play cards from your own hand');
+  const cards = player.hand.filter((card) => selected.has(card.id));
+  player.hand = player.hand.filter((card) => !selected.has(card.id));
+  player.handOrder = player.handOrder.filter((id) => !selected.has(id));
+  room.discardPile.push(...cards);
+  room.latestBatch = { playerId, cards, claimedRank, createdAt: now };
+  room.challengeEndsAt = now + room.challengeSeconds * 1000;
+  // Give the next player the choice: call bluff on this batch, or play and
+  // thereby accept it. This is what allows normal turn progression.
+  room.currentPlayerId = nextPlayer(room, playerId);
+}
+export type ChallengeResult = { truthful: boolean; collectorId: string; nextPlayerId: string; collectedCount: number };
+export function resolveChallenge(room: GameRoom, challengerId: string): ChallengeResult {
+  if (room.status !== 'playing' || !room.latestBatch || room.challengeEndsAt === null) throw new Error('There is no challenge to resolve');
+  if (challengerId === room.latestBatch.playerId) throw new Error('A player cannot challenge their own play');
+  requirePlayer(room, challengerId);
+  const batch = room.latestBatch;
+  const truthful = batch.cards.every((card) => card.rank === batch.claimedRank);
+  const collectorId = truthful ? challengerId : batch.playerId;
+  const nextPlayerId = truthful ? batch.playerId : challengerId;
+  collectPile(room, collectorId);
+  room.currentPlayerId = nextPlayerId;
+  room.latestBatch = null;
+  room.challengeEndsAt = null;
+  finishIfWinner(room);
+  return { truthful, collectorId, nextPlayerId, collectedCount: room.players.find((p) => p.id === collectorId)!.hand.length };
+}
+export function passChallengeWindow(room: GameRoom, now = Date.now()): void {
+  if (!room.latestBatch || room.challengeEndsAt === null) throw new Error('There is no pending challenge window');
+  if (now < room.challengeEndsAt) throw new Error('Challenge window has not expired');
+  const lastPlayerId = room.latestBatch.playerId;
+  room.currentPlayerId = nextPlayer(room, lastPlayerId);
+  room.latestBatch = null;
+  room.challengeEndsAt = null;
+  finishIfWinner(room);
+}
+function collectPile(room: GameRoom, playerId: string): void {
+  const player = requirePlayer(room, playerId);
+  const collected = [...room.discardPile];
+
+  // Keep the private hand and its visual order in lockstep. The pile is
+  // appended (never auto-sorted), and existing cards retain their positions.
+  const existingIds = new Set(player.hand.map((card) => card.id));
+  const newCards = collected.filter((card) => !existingIds.has(card.id));
+  player.hand.push(...newCards);
+  player.handOrder = [
+    ...player.handOrder.filter((id) => player.hand.some((card) => card.id === id)),
+    ...newCards.map((card) => card.id)
+  ];
+  room.discardPile = [];
+}
+function finishIfWinner(room: GameRoom): void {
+  const winner = room.players.find((p) => p.hand.length === 0);
+  if (winner && room.challengeEndsAt === null) { room.status = 'finished'; room.winnerId = winner.id; room.currentPlayerId = null; }
+}
+function nextPlayer(room: GameRoom, fromPlayerId: string): string {
+  const index = room.players.findIndex((p) => p.id === fromPlayerId);
+  return room.players[(index + room.turnDirection + room.players.length) % room.players.length].id;
+}
+function assertActiveTurn(room: GameRoom, playerId: string): void {
+  if (room.status !== 'playing') throw new Error('Game is not active');
+  if (room.currentPlayerId !== playerId) throw new Error('It is not your turn');
+}
+function requirePlayer(room: GameRoom, playerId: string): GamePlayer {
+  const player = room.players.find((p) => p.id === playerId);
+  if (!player) throw new Error('Player is not in this room');
+  return player;
+}
+export function publicSnapshot(room: GameRoom): PublicGameSnapshot {
+  return {
+    roomCode: room.code, status: room.status,
+    players: room.players.map((p) => ({ id: p.id, username: p.username, avatar: p.avatar, cardCount: p.hand.length, handSlots: p.handOrder.map((id) => `slot:${id}`), ready: p.ready, connected: p.connected, isHost: p.id === room.hostId })),
+    currentPlayerId: room.currentPlayerId, pileCount: room.discardPile.length,
+    latestClaim: room.latestBatch ? { playerId: room.latestBatch.playerId, rank: room.latestBatch.claimedRank, count: room.latestBatch.cards.length, createdAt: room.latestBatch.createdAt } : null,
+    challengeEndsAt: room.challengeEndsAt, winnerId: room.winnerId
+  };
+}
+export function privateSnapshot(room: GameRoom, playerId: string): PrivateGameSnapshot {
+  const player = requirePlayer(room, playerId);
+  const cardsById = new Map(player.hand.map((card) => [card.id, card]));
+  const ordered = player.handOrder
+    .map((id) => cardsById.get(id))
+    .filter((card): card is NonNullable<typeof card> => Boolean(card));
+  const orderedIds = new Set(ordered.map((card) => card.id));
+  // Defensive recovery: never let a stale/missing order entry hide a card
+  // from its owner. Missing cards are appended in their current server order.
+  for (const card of player.hand) {
+    if (!orderedIds.has(card.id)) ordered.push(card);
+  }
+  return { ...publicSnapshot(room), hand: ordered.map((card) => ({ ...card })) };
+}

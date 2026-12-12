@@ -1,0 +1,60 @@
+# PROJECT 420
+
+A real-time, friends-and-family Bluff / 420 card game. The first implementation milestone establishes the monorepo, a server-authoritative game engine, and a Socket.IO room server. The UI and richer social features are built in subsequent milestones.
+
+## Requirements
+- Node.js 20.19+ (Node 22 LTS recommended)
+- npm 10+
+
+## Setup
+```bash
+npm install
+cp server/.env.example server/.env
+npm run dev
+```
+- API health: http://localhost:4000/health
+- Client: http://localhost:5173
+
+MongoDB is optional in this first milestone: live room/game state is held in memory. No permanent private hands are stored.
+
+## Current implementation
+- 2–6 player rooms with secure room codes and host/ready controls.
+- Server-generated 52-card deck, cryptographic shuffle, and balanced distribution (remainder cards are dealt one each to the first players).
+- Server-authoritative turn, play, challenge, pile collection, and winner logic.
+- Private hand payloads are sent only to their owner. Public snapshots contain card counts and anonymous hand-slot IDs only.
+- Hand reordering is synchronized as anonymous card-back slots; no rank/suit is broadcast.
+- Unit tests for deck, distribution, challenge outcomes, turn ownership, and privacy snapshots.
+
+## Important rule implemented
+- If the challenged play contains any card not matching the announced rank, the player who made that play collects the entire pile and the challenger plays next.
+- If every played card matches, the challenger collects the entire pile and the original player plays next.
+
+## Development status
+Phase 1 foundation and the initial Phase 2 game engine are implemented in this source package. Real browser UI, WebRTC, persistence, reconnection tokens, and deployment are not yet complete. Do not treat the project as production-ready until those milestones and their tests are finished.
+
+
+## Turn-flow fix
+
+After a player submits cards, the server now immediately gives the next player the turn.
+That player may either call bluff on the latest batch or submit cards of their own.
+Submitting cards accepts the previous batch without a challenge, keeps the shared
+discard pile intact, and makes the new play the latest challengeable batch.
+The custom challenge outcomes remain unchanged.
+
+
+## Latest patch: private hand collection + hand layout
+
+- The server now constructs private snapshots in `handOrder` order and appends any
+  missing owned cards defensively, so a pile collection cannot leave a card hidden
+  because of a stale visual-order entry.
+- Pile collection appends newly collected cards after the player's existing cards
+  and keeps `hand` and `handOrder` synchronized.
+- Added regression tests for both truthful and caught-bluff pile collection.
+- The client now keeps a ref to the latest reordered hand and commits that exact
+  order on drag end, avoiding stale React state during a drag.
+- Refined the player's hand to use a larger, more consistent overlapping fan.
+- No card identities are added to public room snapshots; opponents still receive
+  anonymous card-back slots only.
+
+After replacing the project files, run `npm install`, `npm run typecheck`,
+`npm test`, then `npm run dev`.
