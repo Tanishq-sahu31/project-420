@@ -95,6 +95,8 @@ export default function App() {
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [audioVolume, setAudioVolume] = useState(0.45);
   const previousTurnId = useRef<string | null>(null);
+  const audioEnabledRef = useRef(false);
+  const audioVolumeRef = useRef(0.45);
   const [roomCode, setRoomCode] = useState('');
   const [publicState, setPublicState] = useState<PublicGameSnapshot | null>(null);
   const [privateState, setPrivateState] = useState<PrivateGameSnapshot | null>(null);
@@ -119,7 +121,7 @@ export default function App() {
         setOrderedHand(state.hand);
       });
       socket.on('game:challenge-result', (result) => {
-        if (audioEnabled) playGameSound('challenge', audioVolume);
+        if (audioEnabledRef.current) playGameSound('challenge', audioVolumeRef.current);
         setMessage(result.truthful ? 'The claim was TRUE. Challenger collects the pile.' : 'BLUFF CAUGHT! The player who played collects the pile.');
         setActionAnimation({ kind: 'challenge-reveal', ...result });
         if (animationTimer.current) window.clearTimeout(animationTimer.current);
@@ -129,7 +131,7 @@ export default function App() {
         }, 1500);
       });
       socket.on('game:skip-result', (result) => {
-        if (audioEnabled) playGameSound('turn', audioVolume);
+        if (audioEnabledRef.current) playGameSound('turn', audioVolumeRef.current);
         const skipped = result.skippedPlayerName ?? 'A player';
         setMessage(`${skipped} skipped. The turn passes to the next player.`);
         setActionAnimation({ kind: 'skip', ...result, skippedName: skipped });
@@ -148,8 +150,7 @@ export default function App() {
       if (audioEnabled) {
         if (event === EVENTS.CARD_PLAY) playGameSound('card', audioVolume);
         else if (event === EVENTS.ROOM_START) playGameSound('deal', audioVolume);
-        else if (event === EVENTS.CHALLENGE) playGameSound('challenge', audioVolume);
-        else if (event === EVENTS.SKIP_TURN) playGameSound('turn', audioVolume);
+
       }
       if (ack.data?.room) {
         setPublicState(ack.data.room);
@@ -267,8 +268,8 @@ export default function App() {
           }}/>
         </label>
         <div className="audio-controls">
-          <button type="button" className={audioEnabled ? "audio-toggle is-on" : "audio-toggle"} aria-pressed={audioEnabled} onClick={() => { const enabled = !audioEnabled; setAudioEnabled(enabled); if (enabled) playGameSound("toggle", audioVolume); }}>{audioEnabled ? "♫ SOUND ON" : "♪ SOUND OFF"}</button>
-          <label className="volume-control">VOL <input type="range" min="0" max="1" step="0.05" value={audioVolume} onChange={(e) => setAudioVolume(Number(e.target.value))} aria-label="Game sound volume"/></label>
+          <button type="button" className={audioEnabled ? "audio-toggle is-on" : "audio-toggle"} aria-pressed={audioEnabled} onClick={() => { const enabled = !audioEnabled; audioEnabledRef.current = enabled; setAudioEnabled(enabled); if (enabled) playGameSound("toggle", audioVolumeRef.current); }}>{audioEnabled ? "♫ SOUND ON" : "♪ SOUND OFF"}</button>
+          <label className="volume-control">VOL <input type="range" min="0" max="1" step="0.05" value={audioVolume} onChange={(e) => { const nextVolume = Number(e.target.value); audioVolumeRef.current = nextVolume; setAudioVolume(nextVolume); }} aria-label="Game sound volume"/></label>
         </div>
       </section>
       <section className="table-scene"><div className="table-felt"><div className="table-center"><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== socket?.id && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
