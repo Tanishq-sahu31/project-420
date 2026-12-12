@@ -68,6 +68,7 @@ After replacing the project files, run `npm install`, `npm run typecheck`,
 - The first implementation uses public STUN servers and a mesh topology suitable for the current 2–6 player room size.
 - Camera access requires HTTPS on deployed sites (localhost is allowed for local development). Each player must grant browser permission.
 - STUN alone cannot guarantee connections through every strict NAT/firewall. For reliable public deployment, configure a TURN service and add its credentials to the WebRTC iceServers configuration. Do not expose TURN credentials in a public repository.
+- Optional client TURN variables are documented in `client/.env.example`: `VITE_TURN_URL`, `VITE_TURN_USERNAME`, and `VITE_TURN_CREDENTIAL`. Copy the example to `client/.env` locally or configure the same variables in your frontend host's environment settings. Never commit real TURN credentials.
 - No audio or video is recorded or uploaded by this feature. Media is not stored by the game server.
 
 ### Local testing
