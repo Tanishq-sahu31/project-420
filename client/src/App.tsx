@@ -121,7 +121,19 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
   function createPeer(peerId: string, stream: MediaStream): RTCPeerConnection {
     const existing = peersRef.current.get(peerId);
     if (existing) return existing;
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] });
+    const iceServers: RTCIceServer[] = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ];
+    // Optional TURN credentials are supplied by the deployment environment, never committed.
+    if (import.meta.env.VITE_TURN_URL) {
+      iceServers.push({
+        urls: import.meta.env.VITE_TURN_URL,
+        username: import.meta.env.VITE_TURN_USERNAME,
+        credential: import.meta.env.VITE_TURN_CREDENTIAL
+      });
+    }
+    const pc = new RTCPeerConnection({ iceServers });
     peersRef.current.set(peerId, pc);
     stream.getTracks().forEach((track) => pc.addTrack(track, stream));
     pc.onicecandidate = (event) => { if (event.candidate) sendSignal(peerId, { candidate: event.candidate.toJSON() }); };
