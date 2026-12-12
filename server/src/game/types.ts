@@ -4,6 +4,7 @@ export type RoomStatus = 'lobby' | 'playing' | 'finished';
 export type GamePlayer = PlayerProfile & {
   hand: Card[];
   handOrder: string[];
+  selectedCardIds: string[];
   ready: boolean;
   connected: boolean;
   sessionToken: string;
