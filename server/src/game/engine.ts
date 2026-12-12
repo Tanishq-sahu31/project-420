@@ -10,7 +10,7 @@ export function generateRoomCode(length = 6): string {
   return [...bytes].map((b) => ROOM_ALPHABET[b % ROOM_ALPHABET.length]).join('');
 }
 export function createPlayer(username: string, id: string = randomUUID()): GamePlayer {
-  return { id, username: username.trim().slice(0, 24), hand: [], handOrder: [], ready: false, connected: true, sessionToken: randomBytes(32).toString('hex') };
+  return { id, username: username.trim().slice(0, 24), hand: [], handOrder: [], selectedCardIds: [], ready: false, connected: true, sessionToken: randomBytes(32).toString('hex') };
 }
 export function createRoom(host: GamePlayer, code = generateRoomCode(), challengeSeconds = 10): GameRoom {
   if (challengeSeconds < 5 || challengeSeconds > 30) throw new Error('Challenge duration must be between 5 and 30 seconds');
@@ -33,6 +33,14 @@ export function startGame(room: GameRoom, startingPlayerId?: string): void {
   room.status = 'playing';
   room.currentPlayerId = startingPlayerId && room.players.some((p) => p.id === startingPlayerId) ? startingPlayerId : room.players[0].id;
 }
+export function setSelectedCards(room: GameRoom, playerId: string, cardIds: string[]): void {
+  if (room.status !== 'playing') throw new Error('Game is not active');
+  if (cardIds.length > 52 || new Set(cardIds).size !== cardIds.length) throw new Error('Invalid selected cards');
+  const player = requirePlayer(room, playerId);
+  const owned = new Set(player.hand.map((card) => card.id));
+  if (cardIds.some((id) => !owned.has(id))) throw new Error('You can only select cards from your own hand');
+  player.selectedCardIds = [...cardIds];
+}
 export function reorderHand(room: GameRoom, playerId: string, orderedCardIds: string[]): void {
   const player = requirePlayer(room, playerId);
   if (room.status !== 'playing') throw new Error('Game is not active');
@@ -54,6 +62,7 @@ export function playCards(room: GameRoom, playerId: string, cardIds: string[], c
   const cards = player.hand.filter((card) => selected.has(card.id));
   player.hand = player.hand.filter((card) => !selected.has(card.id));
   player.handOrder = player.handOrder.filter((id) => !selected.has(id));
+  player.selectedCardIds = [];
   room.discardPile.push(...cards);
   room.latestBatch = { playerId, cards, claimedRank, createdAt: now };
   room.challengeEndsAt = now + room.challengeSeconds * 1000;
@@ -141,7 +150,7 @@ function completeHandOrder(player: GamePlayer): string[] {
 export function publicSnapshot(room: GameRoom): PublicGameSnapshot {
   return {
     roomCode: room.code, status: room.status,
-    players: room.players.map((p) => ({ id: p.id, username: p.username, avatar: p.avatar, cardCount: p.hand.length, handSlots: completeHandOrder(p).map((id) => `slot:${id}`), ready: p.ready, connected: p.connected, isHost: p.id === room.hostId })),
+    players: room.players.map((p) => ({ id: p.id, username: p.username, avatar: p.avatar, cardCount: p.hand.length, handSlots: completeHandOrder(p).map((id) => `slot:${id}`), selectedHandSlots: completeHandOrder(p).filter((id) => p.selectedCardIds.includes(id)).map((id) => `slot:${id}`), ready: p.ready, connected: p.connected, isHost: p.id === room.hostId })),
     currentPlayerId: room.currentPlayerId, pileCount: room.discardPile.length,
     latestClaim: room.latestBatch ? { playerId: room.latestBatch.playerId, rank: room.latestBatch.claimedRank, count: room.latestBatch.cards.length, createdAt: room.latestBatch.createdAt } : null,
     challengeEndsAt: room.challengeEndsAt, winnerId: room.winnerId
