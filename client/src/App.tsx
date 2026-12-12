@@ -30,15 +30,34 @@ function CardFace({ card, index }: { card: Card; index: number }) {
     <rect x="1" y="1" width="98" height="148" rx="7" fill="#f7f1e4" stroke="#c9bea9" strokeWidth="1.5"/>
     <text x="9" y="18" className="face-corner-rank">{card.rank}</text>
     <text x="10" y="31" className="face-corner-suit">{glyph}</text>
-    {court ? <g className="court-art">
-      <rect x="15" y="39" width="70" height="72" rx="7" fill="#eadfc9" stroke="currentColor" strokeWidth="2"/>
-      <path d="M20 45 L80 105 M80 45 L20 105" stroke="currentColor" strokeWidth="1" opacity=".23"/>
-      <circle cx="50" cy="63" r="16" fill="#f7f1e4" stroke="currentColor" strokeWidth="2"/>
-      <text x="50" y="71" textAnchor="middle" className="court-initial">{card.rank}</text>
-      <path d="M31 91 Q50 75 69 91 L75 105 L25 105 Z" fill="#31533c" stroke="currentColor" strokeWidth="1.5"/>
-      <path d="M35 88 L50 100 L65 88" fill="none" stroke="#c69d5b" strokeWidth="3"/>
-      <text x="50" y="122" textAnchor="middle" className="court-name">{card.rank === 'J' ? 'JACK' : card.rank === 'Q' ? 'QUEEN' : 'KING'}</text>
-      <text x="50" y="135" textAnchor="middle" className="court-suit">{glyph}</text>
+    {court ? <g className={`court-art court-${card.rank}`}>
+      <defs>
+        <clipPath id={`court-clip-${card.id.replace(/[^a-zA-Z0-9_-]/g, '')}`}><rect x="8" y="35" width="84" height="82" rx="5"/></clipPath>
+      </defs>
+      <rect x="8" y="35" width="84" height="82" rx="5" fill="#efe4cc" stroke="currentColor" strokeWidth="1.6"/>
+      <rect x="12" y="39" width="76" height="74" rx="3" fill="none" stroke="#b9985e" strokeWidth=".8"/>
+      <path d="M14 48 Q50 36 86 48 M14 105 Q50 117 86 105" fill="none" stroke="currentColor" strokeWidth=".7" opacity=".45"/>
+      <g clipPath={`url(#court-clip-${card.id.replace(/[^a-zA-Z0-9_-]/g, '')})`}>
+        <path d="M50 38 L50 115" stroke="#a98c59" strokeWidth="1" strokeDasharray="2 2" opacity=".65"/>
+        <path d="M18 49 Q7 75 18 103 M82 49 Q93 75 82 103" fill="none" stroke="currentColor" strokeWidth="2" opacity=".65"/>
+        <g transform="translate(50 76)">
+          <path d="M-29 39 Q-28 17 -12 14 L-7 8 L7 8 L12 14 Q28 17 29 39 Z" fill={card.rank === 'Q' ? '#174c43' : card.rank === 'K' ? '#8b2934' : '#214a79'} stroke="#17251d" strokeWidth="1.4"/>
+          <path d="M-12 14 L0 28 L12 14" fill="none" stroke="#d9b76f" strokeWidth="3"/>
+          <path d="M-7 10 L0 25 L7 10" fill="#f0d8a5" stroke="#8d6c3e" strokeWidth=".8"/>
+          <path d="M-8 -8 Q-12 -22 0 -25 Q12 -22 8 -8 L7 6 L-7 6 Z" fill="#e7bd8b" stroke="#37271d" strokeWidth="1.2"/>
+          <path d="M-9 -13 Q-15 -27 0 -29 Q15 -27 9 -13 L7 -18 Q0 -24 -7 -17 Z" fill={card.rank === 'Q' ? '#7b2635' : '#263b66'} stroke="#17251d" strokeWidth="1"/>
+          <path d="M-6 -8 Q0 -5 6 -8" fill="none" stroke="#6d3828" strokeWidth="1"/>
+          <circle cx="-3" cy="-12" r="1" fill="#17251d"/><circle cx="3" cy="-12" r="1" fill="#17251d"/>
+          {card.rank === 'K' && <path d="M-7 -4 Q0 9 7 -4 L5 8 Q0 15 -5 8 Z" fill="#4a2b20" stroke="#2c2119" strokeWidth=".8"/>}
+          {card.rank === 'Q' && <path d="M-10 -19 Q-19 -9 -13 12 M10 -19 Q19 -9 13 12" fill="none" stroke="#8a4a2c" strokeWidth="3" strokeLinecap="round"/>}
+          {card.rank === 'J' && <path d="M5 -25 Q16 -39 18 -24 Q11 -18 7 -14 M0 -26 Q-5 -38 -11 -31" fill="none" stroke="#b28a45" strokeWidth="2.2" strokeLinecap="round"/>}
+          <path d="M-22 31 L-15 18 L-9 33 M22 31 L15 18 L9 33" fill="none" stroke="#e2c27b" strokeWidth="1.4"/>
+          <path d="M-25 39 L-22 46 M25 39 L22 46" stroke="#17251d" strokeWidth="2"/>
+        </g>
+        <path d="M17 57 l5 -5 l5 5 l-5 5 Z M78 57 l5 -5 l5 5 l-5 5 Z M17 95 l5 -5 l5 5 l-5 5 Z M78 95 l5 -5 l5 5 l-5 5 Z" fill="#c49d59" stroke="#6d5737" strokeWidth=".6"/>
+      </g>
+      <text x="50" y="126" textAnchor="middle" className="court-name">{card.rank === 'J' ? 'JACK' : card.rank === 'Q' ? 'QUEEN' : 'KING'}</text>
+      <text x="50" y="139" textAnchor="middle" className="court-suit">{glyph}</text>
     </g> : card.rank === 'A' ? <text x="50" y="91" textAnchor="middle" className="ace-pip">{glyph}</text> :
       pips.map(([x,y], i) => <text key={i} x={x} y={y} textAnchor="middle" dominantBaseline="central" className="number-pip" transform={y > 75 ? `rotate(180 ${x} ${y})` : undefined}>{glyph}</text>)}
     <g transform="translate(100 150) rotate(180)">
