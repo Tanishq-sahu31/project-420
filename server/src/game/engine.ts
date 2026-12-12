@@ -61,12 +61,13 @@ export function playCards(room: GameRoom, playerId: string, cardIds: string[], c
   // thereby accept it. This is what allows normal turn progression.
   room.currentPlayerId = nextPlayer(room, playerId);
 }
-export type ChallengeResult = { truthful: boolean; collectorId: string; nextPlayerId: string; collectedCount: number };
+export type ChallengeResult = { truthful: boolean; collectorId: string; nextPlayerId: string; collectedCount: number; pileCardCount: number };
 export function resolveChallenge(room: GameRoom, challengerId: string): ChallengeResult {
   if (room.status !== 'playing' || !room.latestBatch || room.challengeEndsAt === null) throw new Error('There is no challenge to resolve');
   if (challengerId === room.latestBatch.playerId) throw new Error('A player cannot challenge their own play');
   requirePlayer(room, challengerId);
   const batch = room.latestBatch;
+  const pileCardCount = room.discardPile.length;
   const truthful = batch.cards.every((card) => card.rank === batch.claimedRank);
   const collectorId = truthful ? challengerId : batch.playerId;
   const nextPlayerId = truthful ? batch.playerId : challengerId;
@@ -75,7 +76,7 @@ export function resolveChallenge(room: GameRoom, challengerId: string): Challeng
   room.latestBatch = null;
   room.challengeEndsAt = null;
   finishIfWinner(room);
-  return { truthful, collectorId, nextPlayerId, collectedCount: room.players.find((p) => p.id === collectorId)!.hand.length };
+  return { truthful, collectorId, nextPlayerId, collectedCount: room.players.find((p) => p.id === collectorId)!.hand.length, pileCardCount };
 }
 export function passChallengeWindow(room: GameRoom, now = Date.now()): void {
   if (!room.latestBatch || room.challengeEndsAt === null) throw new Error('There is no pending challenge window');
