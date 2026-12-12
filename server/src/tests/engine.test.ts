@@ -118,6 +118,19 @@ describe('pile collection updates the private hand', () => {
 });
 
 describe('privacy projection', () => {
+  it('public card-back slots always match the real hand count if the saved order is stale', () => {
+    const room = startedRoom();
+    const player = room.players[0];
+    // Reproduce the reported bug: the player owns 13 cards but only two
+    // ordering IDs survived an earlier collection/reorder update.
+    player.handOrder = player.handOrder.slice(0, 2);
+
+    const publicPlayer = publicSnapshot(room).players.find((entry) => entry.id === player.id)!;
+    expect(publicPlayer.cardCount).toBe(13);
+    expect(publicPlayer.handSlots).toHaveLength(13);
+    expect(new Set(publicPlayer.handSlots).size).toBe(13);
+  });
+
   it('public state contains counts and anonymous slots, never card faces', () => {
     const room = startedRoom();
     const json = JSON.stringify(publicSnapshot(room));
