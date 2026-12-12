@@ -118,16 +118,20 @@ export default function App() {
             const total = p.handSlots.length;
             const midpoint = (total - 1) / 2;
             const spread = midpoint > 0 ? (index - midpoint) / midpoint : 0;
-            const step = Math.min(12, 286 / Math.max(1, total - 1));
+            // Use almost the full available fan width. A small fixed step
+            // makes a 15-card hand look like only two or three cards.
+            const step = Math.min(18, 300 / Math.max(1, total - 1));
             const offsetX = (index - midpoint) * step;
             const angle = spread * Math.min(25, Math.max(9, total * 0.9));
             const drop = Math.pow(Math.abs(spread), 1.65) * Math.min(22, total * 0.85);
-            return <motion.i
-              layout
+            // CSS owns the fan transform. Framer Motion's layout projection
+            // also writes transform, which can override the per-card fan
+            // transform and make the backs collapse into a stack. CSS
+            // transitions animate each slot safely when the order changes.
+            return <i
               key={slot}
-              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
               style={{
-                zIndex: index,
+                zIndex: index + 1,
                 '--back-x': `${offsetX}px`,
                 '--back-angle': `${angle}deg`,
                 '--back-drop': `${drop}px`
