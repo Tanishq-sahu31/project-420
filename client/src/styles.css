@@ -489,3 +489,107 @@
 .video-waiting small{font:700 8px 'DM Mono',monospace;color:#9eac98;letter-spacing:.08em}
 @media(max-width:600px){.video-chat-panel{padding:12px}.video-chat-heading{align-items:flex-start}.video-controls{width:100%}.media-control{flex:1;padding:9px 6px;font-size:8px}.video-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.video-tile-meta{align-items:flex-start;flex-direction:column;gap:2px}.video-tile-meta small{text-align:left}}
 @media(prefers-reduced-motion:reduce){.video-join-button,.media-control{transition:none}}
+
+
+/* Keep the live faces beside the active table instead of above the game. */
+.game-layout{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(260px,310px);
+  align-items:start;
+  gap:18px;
+  min-width:0;
+}
+.game-main{min-width:0;}
+.game-sidebar{
+  min-width:0;
+  position:sticky;
+  top:14px;
+  align-self:start;
+  z-index:5;
+}
+.game-sidebar .video-chat-panel{
+  margin:8px 0 18px;
+  padding:13px;
+  border-color:#bda36b55;
+  background:linear-gradient(155deg,#17251ef5,#101a14f2);
+}
+.game-sidebar .video-chat-heading{
+  display:block;
+}
+.game-sidebar .video-chat-heading h3{
+  font-size:17px;
+  line-height:1.2;
+}
+.game-sidebar .video-chat-heading h3 small{
+  display:block;
+  margin-top:4px;
+  font-size:8px;
+}
+.game-sidebar .video-join-button{
+  width:100%;
+  min-height:38px;
+  margin-top:11px;
+}
+.game-sidebar .video-controls{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+  margin-top:11px;
+}
+.game-sidebar .media-control{
+  min-width:0;
+  min-height:36px;
+  padding:7px 5px;
+  font-size:8px;
+  letter-spacing:.025em;
+  white-space:nowrap;
+}
+.game-sidebar .video-tiles{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px;
+  margin-top:11px;
+}
+.game-sidebar .video-tile,
+.game-sidebar .video-waiting{
+  aspect-ratio:4/3;
+  max-height:112px;
+  border-radius:7px;
+}
+.game-sidebar .video-tile-meta{
+  display:block;
+  padding:5px 6px;
+  font-size:9px;
+}
+.game-sidebar .video-tile-meta small{
+  display:block;
+  margin-top:2px;
+  font-size:7px;
+  text-align:left;
+}
+.game-sidebar .video-avatar{font-size:30px;}
+.game-sidebar .video-waiting .video-avatar{
+  width:34px;
+  height:34px;
+  font-size:17px;
+}
+.game-sidebar .video-waiting b{font-size:9px;}
+.game-sidebar .video-waiting small{font-size:7px;}
+.game-sidebar .video-chat-hint,
+.game-sidebar .video-chat-error{
+  font-size:10px;
+  line-height:1.4;
+}
+.game-main .table-scene{min-width:0;}
+.game-main .table-felt{width:min(900px,94%);}
+@media(max-width:1050px){
+  .game-layout{grid-template-columns:minmax(0,1fr) 260px;gap:12px;}
+  .game-sidebar .video-chat-panel{padding:10px;}
+  .game-sidebar .video-controls{grid-template-columns:1fr;}
+}
+@media(max-width:760px){
+  .game-layout{grid-template-columns:minmax(0,1fr);gap:8px;}
+  .game-sidebar{position:static;grid-row:2;}
+  .game-sidebar .video-chat-panel{margin:8px 0 16px;}
+  .game-sidebar .video-controls{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .game-sidebar .video-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
