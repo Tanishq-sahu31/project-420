@@ -260,3 +260,31 @@
 }
 .table-center{z-index:5}
 @media(max-width:700px){.table-felt{border-width:9px!important}}
+
+
+/* Ornate, mirrored blue casino deck back inspired by the supplied reference. */
+:root{--ornate-card-back:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%20340%22%3E%3Crect%20width%3D%22240%22%20height%3D%22340%22%20rx%3D%2212%22%20fill%3D%22%23102c61%22%2F%3E%3Crect%20x%3D%227%22%20y%3D%227%22%20width%3D%22226%22%20height%3D%22326%22%20rx%3D%229%22%20fill%3D%22none%22%20stroke%3D%22%23e9dfc9%22%20stroke-width%3D%223%22%2F%3E%3Crect%20x%3D%2213%22%20y%3D%2213%22%20width%3D%22214%22%20height%3D%22314%22%20rx%3D%226%22%20fill%3D%22none%22%20stroke%3D%22%23c7b58f%22%20stroke-width%3D%221.4%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2220%22%20width%3D%22200%22%20height%3D%22300%22%20rx%3D%224%22%20fill%3D%22none%22%20stroke%3D%22%23e9dfc9%22%20stroke-width%3D%221%22%2F%3E%3Cdefs%3E%3Cpattern%20id%3D%22d%22%20width%3D%229%22%20height%3D%229%22%20patternUnits%3D%22userSpaceOnUse%22%3E%3Cpath%20d%3D%22M0%200L9%209M9%200L0%209%22%20stroke%3D%22%23b9c8df%22%20stroke-width%3D%22.65%22%20opacity%3D%22.65%22%2F%3E%3C%2Fpattern%3E%3Cg%20id%3D%22fl%22%3E%3Cpath%20d%3D%22M0%200%20C-26%20-18%20-26%20-44%200%20-58%20C26%20-44%2026%20-18%200%200Z%22%20fill%3D%22none%22%20stroke%3D%22%23e8dec8%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M0%20-4%20C-15%20-17%20-12%20-32%200%20-43%20C12%20-32%2015%20-17%200%20-4Z%22%20fill%3D%22none%22%20stroke%3D%22%23e8dec8%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M0%20-8%20C-4%20-24%204%20-28%200%20-44%20M-18%20-22%20Q-35%20-35%20-25%20-48%20M18%20-22%20Q35%20-35%2025%20-48%22%20fill%3D%22none%22%20stroke%3D%22%23e8dec8%22%20stroke-width%3D%221.5%22%2F%3E%3Ccircle%20cy%3D%22-50%22%20r%3D%223%22%20fill%3D%22%23e8dec8%22%2F%3E%3C%2Fg%3E%3C%2Fdefs%3E%3Crect%20x%3D%2225%22%20y%3D%2225%22%20width%3D%22190%22%20height%3D%22290%22%20fill%3D%22url(%23d)%22%20opacity%3D%22.5%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23e8dec8%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M31%2031%20Q55%2012%2078%2031%20Q120%203%20162%2031%20Q185%2012%20209%2031%20M31%20309%20Q55%20328%2078%20309%20Q120%20337%20162%20309%20Q185%20328%20209%20309%22%2F%3E%3Cpath%20d%3D%22M31%2031%20Q10%2055%2031%2078%20Q3%20120%2031%20162%20Q10%20185%2031%20209%20M209%2031%20Q230%2055%20209%2078%20Q237%20120%20209%20162%20Q230%20185%20209%20209%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(120%2083)%22%3E%3Cuse%20href%3D%22%23fl%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(120%20257)%20rotate(180)%22%3E%3Cuse%20href%3D%22%23fl%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23e8dec8%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M39%2045%20Q57%2065%2039%2085%20Q22%20104%2043%20120%20Q22%20136%2039%20154%20M201%2045%20Q183%2065%20201%2085%20Q218%20104%20197%20120%20Q218%20136%20201%20154%20M39%20186%20Q22%20204%2043%20220%20Q22%20236%2039%20255%20M201%20186%20Q218%20204%20197%20220%20Q218%20236%20201%20255%22%2F%3E%3Cpath%20d%3D%22M48%20170%20Q120%20140%20192%20170%20Q120%20200%2048%20170Z%22%2F%3E%3C%2Fg%3E%3Cellipse%20cx%3D%22120%22%20cy%3D%22170%22%20rx%3D%2263%22%20ry%3D%2283%22%20fill%3D%22%23142f66%22%20stroke%3D%22%23e8dec8%22%20stroke-width%3D%223%22%2F%3E%3Cellipse%20cx%3D%22120%22%20cy%3D%22170%22%20rx%3D%2256%22%20ry%3D%2276%22%20fill%3D%22none%22%20stroke%3D%22%23b9c8df%22%20stroke-width%3D%221.2%22%2F%3E%3Cpath%20d%3D%22M120%2096%20C80%20120%2080%20150%20120%20170%20C160%20190%20160%20220%20120%20244%20C80%20220%2080%20190%20120%20170%20C160%20150%20160%20120%20120%2096Z%22%20fill%3D%22none%22%20stroke%3D%22%23e8dec8%22%20stroke-width%3D%222%22%2F%3E%3Cg%20fill%3D%22%23e8dec8%22%3E%3Cpath%20d%3D%22M120%20108%20l8%2018%20-8%20-5%20-8%205Z%20M120%20232%20l8%20-18%20-8%205%20-8%20-5Z%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%22170%22%20r%3D%228%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23e8dec8%22%20stroke-width%3D%221.5%22%3E%3Cpath%20d%3D%22M120%20118V222%20M68%20170H172%20M85%20132L155%20208%20M155%20132L85%20208%22%2F%3E%3Ccircle%20cx%3D%22120%22%20cy%3D%22170%22%20r%3D%2219%22%2F%3E%3Cpath%20d%3D%22M24%2024%20Q42%2018%2048%2040%20Q30%2042%2024%2024%20M216%2024%20Q198%2018%20192%2040%20Q210%2042%20216%2024%20M24%20316%20Q42%20322%2048%20300%20Q30%20298%2024%20316%20M216%20316%20Q198%20322%20192%20300%20Q210%20298%20216%20316%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
+.pile-stack,.seat .mini-hand i,.flying-card-backs i{
+  background-color:#102c61!important;
+  background-image:var(--ornate-card-back)!important;
+  background-size:100% 100%!important;
+  background-position:center!important;
+  background-repeat:no-repeat!important;
+  border:2px solid #e9dfc9!important;
+}
+.pile-stack:before{content:none!important}
+.pile-stack:after,.seat .mini-hand i:after,.flying-card-backs i:after{content:none!important}
+.pile-stack .pile-count,.pile-stack small{color:#fff7e8!important;text-shadow:0 1px 4px #08172e!important}
+
+/* Richer two-way court portraits, using engraved linework and mirrored composition. */
+.court-art{color:inherit}
+.court-art .court-name{font:700 7px 'DM Mono',monospace;letter-spacing:1.2px;fill:currentColor}
+.court-art .court-suit{font:17px Georgia,serif;fill:currentColor}
+.court-art rect{shape-rendering:geometricPrecision}
+.court-art path,.court-art circle{vector-effect:non-scaling-stroke}
+.court-art .court-name{paint-order:stroke;stroke:#f2e8d5;stroke-width:.4px}
+.card-face-svg.red .court-art{color:#a92d35}
+.card-face-svg.black .court-art{color:#1b3154}
+.card-face-svg{background:#f7f1e4;border-radius:7px}
+.card-face-svg .card-index{font:7px 'DM Mono',monospace;fill:#827b6e}
+@media(max-width:700px){.court-art .court-name{font-size:6.5px}}
