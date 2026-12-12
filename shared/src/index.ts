@@ -7,6 +7,7 @@ export type PlayerProfile = { id: string; username: string; avatar?: string };
 export type PublicPlayer = PlayerProfile & {
   cardCount: number;
   handSlots: string[];
+  selectedHandSlots: string[];
   ready: boolean;
   connected: boolean;
   isHost: boolean;
