@@ -132,12 +132,10 @@ export default function App() {
   function createRoom() { request(EVENTS.ROOM_CREATE, { username, challengeSeconds: 10 }); }
   function joinRoom() { request(EVENTS.ROOM_JOIN, { username, roomCode: roomCode.toUpperCase() }); }
   function toggleCard(id: string) {
-    setSelected((old) => {
-      const next = old.includes(id) ? old.filter((x) => x !== id) : [...old, id];
-      if (roomCode) connect().emit(EVENTS.HAND_SELECT, { roomCode, cardIds: next }, (ack: Ack) => {
-        if (!ack?.ok) setMessage(ack?.error ?? 'Could not sync selected cards.');
-      });
-      return next;
+    const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
+    setSelected(next);
+    if (roomCode) connect().emit(EVENTS.HAND_SELECT, { roomCode, cardIds: next }, (ack: Ack) => {
+      if (!ack?.ok) setMessage(ack?.error ?? 'Could not sync selected cards.');
     });
   }
   function play() { if (!roomCode || !selected.length) return; request(EVENTS.CARD_PLAY, { roomCode, cardIds: selected, claimedRank: claim }); setSelected([]); }
