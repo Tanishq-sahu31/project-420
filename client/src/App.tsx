@@ -9,6 +9,46 @@ let socket: Socket | null = null;
 type Ack = { ok: boolean; data?: any; error?: string };
 const SUIT_GLYPHS = { hearts: '♥', diamonds: '♦', clubs: '♣', spades: '♠' } as const;
 
+const PIP_POSITIONS: Record<string, Array<[number, number]>> = {
+  '2': [[50,32],[50,118]],
+  '3': [[50,28],[50,75],[50,122]],
+  '4': [[28,32],[72,32],[28,118],[72,118]],
+  '5': [[28,32],[72,32],[50,75],[28,118],[72,118]],
+  '6': [[28,28],[72,28],[28,75],[72,75],[28,122],[72,122]],
+  '7': [[28,28],[72,28],[28,68],[50,75],[72,82],[28,122],[72,122]],
+  '8': [[28,25],[72,25],[28,58],[72,58],[28,92],[72,92],[28,125],[72,125]],
+  '9': [[28,25],[72,25],[28,58],[72,58],[50,75],[28,92],[72,92],[28,125],[72,125]],
+  '10': [[28,22],[72,22],[28,48],[72,48],[28,75],[72,75],[28,102],[72,102],[28,128],[72,128]]
+};
+
+function CardFace({ card, index }: { card: Card; index: number }) {
+  const red = card.suit === 'hearts' || card.suit === 'diamonds';
+  const glyph = SUIT_GLYPHS[card.suit];
+  const court = card.rank === 'J' || card.rank === 'Q' || card.rank === 'K';
+  const pips = PIP_POSITIONS[card.rank] ?? [];
+  return <svg className={`card-face-svg ${red ? 'red' : 'black'}`} viewBox="0 0 100 150" role="img" aria-label={`${card.rank === 'J' ? 'Jack' : card.rank === 'Q' ? 'Queen' : card.rank === 'K' ? 'King' : card.rank} of ${card.suit}`}>
+    <rect x="1" y="1" width="98" height="148" rx="7" fill="#f7f1e4" stroke="#c9bea9" strokeWidth="1.5"/>
+    <text x="9" y="18" className="face-corner-rank">{card.rank}</text>
+    <text x="10" y="31" className="face-corner-suit">{glyph}</text>
+    {court ? <g className="court-art">
+      <rect x="15" y="39" width="70" height="72" rx="7" fill="#eadfc9" stroke="currentColor" strokeWidth="2"/>
+      <path d="M20 45 L80 105 M80 45 L20 105" stroke="currentColor" strokeWidth="1" opacity=".23"/>
+      <circle cx="50" cy="63" r="16" fill="#f7f1e4" stroke="currentColor" strokeWidth="2"/>
+      <text x="50" y="71" textAnchor="middle" className="court-initial">{card.rank}</text>
+      <path d="M31 91 Q50 75 69 91 L75 105 L25 105 Z" fill="#31533c" stroke="currentColor" strokeWidth="1.5"/>
+      <path d="M35 88 L50 100 L65 88" fill="none" stroke="#c69d5b" strokeWidth="3"/>
+      <text x="50" y="122" textAnchor="middle" className="court-name">{card.rank === 'J' ? 'JACK' : card.rank === 'Q' ? 'QUEEN' : 'KING'}</text>
+      <text x="50" y="135" textAnchor="middle" className="court-suit">{glyph}</text>
+    </g> : card.rank === 'A' ? <text x="50" y="91" textAnchor="middle" className="ace-pip">{glyph}</text> :
+      pips.map(([x,y], i) => <text key={i} x={x} y={y} textAnchor="middle" dominantBaseline="central" className="number-pip" transform={y > 75 ? `rotate(180 ${x} ${y})` : undefined}>{glyph}</text>)}
+    <g transform="translate(100 150) rotate(180)">
+      <text x="9" y="18" className="face-corner-rank">{card.rank}</text>
+      <text x="10" y="31" className="face-corner-suit">{glyph}</text>
+    </g>
+    <text x="88" y="143" textAnchor="end" className="card-index">{index + 1}</text>
+  </svg>;
+}
+
 export default function App() {
   const [username, setUsername] = useState('Player');
   const [roomCode, setRoomCode] = useState('');
@@ -156,7 +196,7 @@ export default function App() {
             const fanAngle = spread * Math.min(15, Math.max(5, orderedHand.length * 0.55));
             const fanDrop = Math.pow(Math.abs(spread), 1.55) * Math.min(24, orderedHand.length * 0.85);
             return <Reorder.Item key={card.id} value={card} as="div" drag="x" dragElastic={0.12} dragMomentum={false} onDragStart={() => { draggedCard.current = true; setDraggingId(card.id); }} onDragEnd={() => { window.setTimeout(() => { draggedCard.current = false; setDraggingId(null); }, 100); const finalOrder = orderedHandRef.current; if (handIds.has(card.id)) commitHandOrder(finalOrder); }} className="card-slot" style={{ zIndex: draggingId === card.id ? 500 : selected.includes(card.id) ? 300 : index, flexBasis: `clamp(30px, ${Math.min(56, 1160 / Math.max(1, orderedHand.length))}px, 56px)`, width: `clamp(30px, ${Math.min(56, 1160 / Math.max(1, orderedHand.length))}px, 56px)` }}>
-              <button type="button" className={`playing-card ${selected.includes(card.id) ? 'selected' : ''} ${card.suit === 'hearts' || card.suit === 'diamonds' ? 'red' : ''}`} style={{ '--fan-angle': `${fanAngle}deg`, '--fan-y': `${fanDrop}px` } as CSSProperties} onClick={() => { if (!draggedCard.current) toggleCard(card.id); }} aria-label={`${card.rank} of ${card.suit}${selected.includes(card.id) ? ', selected' : ''}`}><span>{card.rank}</span><strong>{SUIT_GLYPHS[card.suit]}</strong><small className="card-index">{index + 1}</small></button>
+              <button type="button" className={`playing-card ${selected.includes(card.id) ? 'selected' : ''}`} style={{ '--fan-angle': `${fanAngle}deg`, '--fan-y': `${fanDrop}px` } as CSSProperties} onClick={() => { if (!draggedCard.current) toggleCard(card.id); }} aria-label={`${card.rank} of ${card.suit}${selected.includes(card.id) ? ', selected' : ''}`}><CardFace card={card} index={index} /></button>
             </Reorder.Item>;
           })}
         </Reorder.Group>
