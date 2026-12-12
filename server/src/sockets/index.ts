@@ -52,7 +52,10 @@ export function registerSocketHandlers(io: Server): void {
     socket.on(EVENTS.CHALLENGE, (raw, ack) => safeAck(ack, () => {
       const input = roomSchema.parse(raw); const { room, playerId } = getRoomAndPlayer(socket);
       if (input.roomCode !== room.code) throw new Error('Room mismatch');
-      const result = resolveChallenge(room, playerId); io.to(room.code).emit('game:challenge-result', result); broadcastRoom(io, room); return result;
+      const result = resolveChallenge(room, playerId);
+      const collectorName = room.players.find((player) => player.id === result.collectorId)?.username ?? 'A player';
+      const animatedResult = { ...result, collectorName };
+      io.to(room.code).emit('game:challenge-result', animatedResult); broadcastRoom(io, room); return animatedResult;
     }));
     socket.on('disconnect', () => {
       const code = socket.data.roomCode as string | undefined; const room = code ? rooms.get(code) : undefined;
