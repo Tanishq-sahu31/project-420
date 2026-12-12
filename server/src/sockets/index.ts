@@ -6,6 +6,8 @@ import { EVENTS } from './protocol.js';
 import { RANKS } from '@project420/shared';
 
 const rooms = new Map<string, GameRoom>();
+// WebRTC media membership is separate from game membership: joining a room never opens a camera.
+const mediaPeers = new Map<string, Set<string>>();
 const createSchema = z.object({ username: z.string().trim().min(1).max(24), challengeSeconds: z.number().int().min(5).max(30).optional() });
 const joinSchema = z.object({ roomCode: z.string().trim().toUpperCase().length(6), username: z.string().trim().min(1).max(24) });
 const reorderSchema = z.object({ roomCode: z.string(), cardIds: z.array(z.string()).max(52) });
@@ -71,11 +73,50 @@ export function registerSocketHandlers(io: Server): void {
       const animatedResult = { ...result, collectorName };
       io.to(room.code).emit('game:challenge-result', animatedResult); broadcastRoom(io, room); return animatedResult;
     }));
+    // A player explicitly opts into camera/microphone. Return already-active peers so
+    // the newcomer can initiate one offer per peer (simple mesh for rooms of up to 6).
+    socket.on('rtc:join', (_raw, ack) => safeAck(ack, () => {
+      const { room } = getRoomAndPlayer(socket);
+      let peers = mediaPeers.get(room.code);
+      if (!peers) { peers = new Set<string>(); mediaPeers.set(room.code, peers); }
+      const existingPeers = [...peers].filter((id) => id !== socket.id);
+      peers.add(socket.id);
+      socket.to(room.code).emit('rtc:peer-joined', { peerId: socket.id });
+      return { peers: existingPeers };
+    }));
+    socket.on('rtc:signal', (raw, ack) => safeAck(ack, () => {
+      const { room } = getRoomAndPlayer(socket);
+      const input = z.object({ to: z.string().min(1), description: z.any().optional(), candidate: z.any().optional() }).parse(raw);
+      const peers = mediaPeers.get(room.code);
+      const target = io.sockets.sockets.get(input.to);
+      if (!peers?.has(socket.id) || !peers.has(input.to) || !target || target.data.roomCode !== room.code) throw new Error('Media peer is not available in this room');
+      io.to(input.to).emit('rtc:signal', { from: socket.id, description: input.description, candidate: input.candidate });
+      return { delivered: true };
+    }));
+    socket.on('rtc:media-state', (raw) => {
+      const code = socket.data.roomCode as string | undefined;
+      const room = code ? rooms.get(code) : undefined;
+      const peers = code ? mediaPeers.get(code) : undefined;
+      if (!room || !peers?.has(socket.id)) return;
+      const parsed = z.object({ cameraEnabled: z.boolean(), microphoneEnabled: z.boolean() }).safeParse(raw);
+      if (parsed.success) socket.to(room.code).emit('rtc:media-state', { peerId: socket.id, ...parsed.data });
+    });
+    socket.on('rtc:leave', () => leaveMediaRoom(io, socket));
     socket.on('disconnect', () => {
       const code = socket.data.roomCode as string | undefined; const room = code ? rooms.get(code) : undefined;
+      leaveMediaRoom(io, socket);
       if (room) { const player = room.players.find((p) => p.id === socket.id); if (player) player.connected = false; broadcastRoom(io, room); }
     });
   });
+}
+
+function leaveMediaRoom(io: Server, socket: any): void {
+  const code = socket.data.roomCode as string | undefined;
+  if (!code) return;
+  const peers = mediaPeers.get(code);
+  if (!peers?.delete(socket.id)) return;
+  if (peers.size === 0) mediaPeers.delete(code);
+  socket.to(code).emit('rtc:peer-left', { peerId: socket.id });
 }
 function getRoomAndPlayer(socket: any): { room: GameRoom; playerId: string } {
   const code = socket.data.roomCode as string | undefined; const room = code ? rooms.get(code) : undefined;
