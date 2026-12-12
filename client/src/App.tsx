@@ -198,6 +198,14 @@ export default function App() {
   }
 
   const me = publicState?.players.find((p) => p.id === socket?.id);
+  // Rotate the visual seating order for each client so the local player always occupies the bottom seat.
+  const displayPlayers = useMemo(() => {
+    if (!publicState) return [];
+    const players = publicState.players;
+    const myIndex = players.findIndex((player) => player.id === socket?.id);
+    if (myIndex <= 0) return players;
+    return [...players.slice(myIndex), ...players.slice(0, myIndex)];
+  }, [publicState?.players, socket?.id]);
   const isMyTurn = publicState?.currentPlayerId === socket?.id;
   const selectedCount = selected.length;
   const handIds = useMemo(() => new Set(orderedHand.map((card) => card.id)), [orderedHand]);
@@ -273,7 +281,7 @@ export default function App() {
         {!publicState.players.every((player) => player.ready) && <p className="readiness-hint">Waiting for {publicState.players.filter((player) => !player.ready).length} player(s) to get ready.</p>}
       </section>}
       <section className="table-scene"><div className="table-felt"><div className="table-center"><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== socket?.id && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
-        <div className="seats">{publicState.players.map((p, i) => <div className={`seat seat-${i}`} key={p.id}><div className="avatar">{p.username.slice(0,1).toUpperCase()}</div><b>{p.username}{p.isHost ? ' ★' : ''}</b><span>{p.cardCount} cards</span><div className="mini-hand" aria-label={`${p.cardCount} face-down cards`}>
+        <div className="seats">{displayPlayers.map((p, i) => <div className={`seat seat-${i}`} key={p.id}><div className="avatar">{p.username.slice(0,1).toUpperCase()}</div><b>{p.username}{p.isHost ? ' ★' : ''}</b><span>{p.cardCount} cards</span><div className="mini-hand" aria-label={`${p.cardCount} face-down cards`}>
           {p.handSlots.map((slot, index) => {
             const total = p.handSlots.length;
             const midpoint = (total - 1) / 2;
