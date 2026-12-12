@@ -10,7 +10,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: CLIENT_ORIGIN
-        value: https://project-420.onrender.com
+        value: https://project-420-4mtx.onrender.com
 
   - type: web
     name: project-420
