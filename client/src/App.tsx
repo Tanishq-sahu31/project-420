@@ -93,6 +93,7 @@ export default function App() {
   const [background, setBackground] = useState(() => localStorage.getItem('project420-background') || 'studio');
   const [customBackground, setCustomBackground] = useState<string | null>(null);
   const [audioEnabled, setAudioEnabled] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [audioVolume, setAudioVolume] = useState(0.45);
   const previousTurnId = useRef<string | null>(null);
   const audioEnabledRef = useRef(false);
@@ -227,23 +228,7 @@ export default function App() {
   useEffect(() => () => { if (animationTimer.current) window.clearTimeout(animationTimer.current); }, []);
 
   return <main className="app-shell" data-theme={theme} data-table={tableStyle}>
-    <header className="topbar"><div className="brand-mark">420</div><div><div className="brand-title">PROJECT 420</div><div className="brand-subtitle">SAME FRIENDS. SAME BLUFFS. NEW TABLE.</div></div><div className="online-pill"><span/> LIVE TABLE</div></header>
-    {!publicState ? <section className="welcome-card"><div className="eyebrow">THE CLASSIC GAME OF TRUST & DECEPTION</div><h1>One table.<br/><em>Zero honest friends.</em></h1><p className="intro">Pull up a chair, keep your cards close, and decide who’s telling the truth.</p><label>Your name<input value={username} maxLength={24} onChange={(e) => setUsername(e.target.value)} placeholder="Enter a nickname"/></label><div className="actions"><button className="primary" disabled={busy || !username.trim()} onClick={createRoom}>Create a room</button><div className="join-row"><input value={roomCode} onChange={(e) => setRoomCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ROOM CODE"/><button disabled={busy || !username.trim() || roomCode.length !== 6} onClick={joinRoom}>Join friends</button></div></div><div className="status-line">{message}</div></section> : <>
-      <div className="room-strip"><span>ROOM <b>{publicState.roomCode}</b></span><span>{publicState.players.length}/6 PLAYERS</span><span>{publicState.status.toUpperCase()}</span></div>
-      {publicState.status === 'lobby' && <section className="readiness-panel" aria-label="Player readiness">
-        <div className="readiness-heading"><div><span className="eyebrow">LOBBY CHECKLIST</span><h2>Players & readiness</h2></div><span className="ready-total">{publicState.players.filter((player) => player.ready).length}/{publicState.players.length} READY</span></div>
-        <ul className="readiness-list">{publicState.players.map((player) => <li key={player.id} className={player.ready ? 'is-ready' : 'not-ready'}>
-          <span className="readiness-check" aria-label={player.ready ? 'Ready' : 'Not ready'}>{player.ready ? '✓' : '○'}</span>
-          <span className="readiness-name">{player.username}{player.isHost ? <small>HOST</small> : null}{player.id === socket?.id ? <small>YOU</small> : null}</span>
-          <span className="readiness-status">{player.ready ? 'READY' : 'NOT READY'}</span>
-        </li>)}</ul>
-        <div className="readiness-actions">
-          <button className={me?.ready ? 'ready-confirmed' : 'ready-button'} disabled={busy || !!me?.ready} onClick={() => request(EVENTS.ROOM_READY, { roomCode })}>{me?.ready ? '✓ YOU ARE READY' : "I'M READY"}</button>
-          {me?.isHost && <button className="primary" disabled={busy || publicState.players.length < 2 || !publicState.players.every((player) => player.ready)} onClick={() => request(EVENTS.ROOM_START, { roomCode })}>DEAL THE CARDS</button>}
-        </div>
-        {!publicState.players.every((player) => player.ready) && <p className="readiness-hint">Waiting for {publicState.players.filter((player) => !player.ready).length} player(s) to get ready.</p>}
-      </section>}
-      <section className="table-customizer" aria-label="Table appearance and audio settings">
+    <header className="topbar"><div className="brand-mark">420</div><div><div className="brand-title">PROJECT 420</div><div className="brand-subtitle">SAME FRIENDS. SAME BLUFFS. NEW TABLE.</div></div><div className="topbar-actions"><button type="button" className={appearanceOpen ? "appearance-trigger active" : "appearance-trigger"} aria-expanded={appearanceOpen} aria-controls="appearance-panel" onClick={() => setAppearanceOpen((open) => !open)}><span className="appearance-trigger-icon">⚙</span> APPEARANCE <span className="appearance-chevron">{appearanceOpen ? "▴" : "▾"}</span></button></div>{appearanceOpen && <div id="appearance-panel" className="appearance-popover"><section className="appearance-panel" aria-label="Table appearance and audio settings">
         <label>ROOM THEME
           <select value={theme} onChange={(e) => { setTheme(e.target.value); localStorage.setItem("project420-theme", e.target.value); }} aria-label="Choose room theme">
             <option value="classic">Classic Gold</option><option value="neon">Neon Night</option><option value="royal">Royal Lounge</option>
@@ -271,7 +256,22 @@ export default function App() {
           <button type="button" className={audioEnabled ? "audio-toggle is-on" : "audio-toggle"} aria-pressed={audioEnabled} onClick={() => { const enabled = !audioEnabled; audioEnabledRef.current = enabled; setAudioEnabled(enabled); if (enabled) playGameSound("toggle", audioVolumeRef.current); }}>{audioEnabled ? "♫ SOUND ON" : "♪ SOUND OFF"}</button>
           <label className="volume-control">VOL <input type="range" min="0" max="1" step="0.05" value={audioVolume} onChange={(e) => { const nextVolume = Number(e.target.value); audioVolumeRef.current = nextVolume; setAudioVolume(nextVolume); }} aria-label="Game sound volume"/></label>
         </div>
-      </section>
+      </section></div>}</header>
+    {!publicState ? <section className="welcome-card"><div className="eyebrow">THE CLASSIC GAME OF TRUST & DECEPTION</div><h1>One table.<br/><em>Zero honest friends.</em></h1><p className="intro">Pull up a chair, keep your cards close, and decide who’s telling the truth.</p><label>Your name<input value={username} maxLength={24} onChange={(e) => setUsername(e.target.value)} placeholder="Enter a nickname"/></label><div className="actions"><button className="primary" disabled={busy || !username.trim()} onClick={createRoom}>Create a room</button><div className="join-row"><input value={roomCode} onChange={(e) => setRoomCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ROOM CODE"/><button disabled={busy || !username.trim() || roomCode.length !== 6} onClick={joinRoom}>Join friends</button></div></div><div className="status-line">{message}</div></section> : <>
+      <div className="room-strip"><span>ROOM <b>{publicState.roomCode}</b></span><span>{publicState.players.length}/6 PLAYERS</span><span>{publicState.status.toUpperCase()}</span></div>
+      {publicState.status === 'lobby' && <section className="readiness-panel" aria-label="Player readiness">
+        <div className="readiness-heading"><div><span className="eyebrow">LOBBY CHECKLIST</span><h2>Players & readiness</h2></div><span className="ready-total">{publicState.players.filter((player) => player.ready).length}/{publicState.players.length} READY</span></div>
+        <ul className="readiness-list">{publicState.players.map((player) => <li key={player.id} className={player.ready ? 'is-ready' : 'not-ready'}>
+          <span className="readiness-check" aria-label={player.ready ? 'Ready' : 'Not ready'}>{player.ready ? '✓' : '○'}</span>
+          <span className="readiness-name">{player.username}{player.isHost ? <small>HOST</small> : null}{player.id === socket?.id ? <small>YOU</small> : null}</span>
+          <span className="readiness-status">{player.ready ? 'READY' : 'NOT READY'}</span>
+        </li>)}</ul>
+        <div className="readiness-actions">
+          <button className={me?.ready ? 'ready-confirmed' : 'ready-button'} disabled={busy || !!me?.ready} onClick={() => request(EVENTS.ROOM_READY, { roomCode })}>{me?.ready ? '✓ YOU ARE READY' : "I'M READY"}</button>
+          {me?.isHost && <button className="primary" disabled={busy || publicState.players.length < 2 || !publicState.players.every((player) => player.ready)} onClick={() => request(EVENTS.ROOM_START, { roomCode })}>DEAL THE CARDS</button>}
+        </div>
+        {!publicState.players.every((player) => player.ready) && <p className="readiness-hint">Waiting for {publicState.players.filter((player) => !player.ready).length} player(s) to get ready.</p>}
+      </section>}
       <section className="table-scene"><div className="table-felt"><div className="table-center"><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== socket?.id && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
         <div className="seats">{publicState.players.map((p, i) => <div className={`seat seat-${i}`} key={p.id}><div className="avatar">{p.username.slice(0,1).toUpperCase()}</div><b>{p.username}{p.isHost ? ' ★' : ''}</b><span>{p.cardCount} cards</span><div className="mini-hand" aria-label={`${p.cardCount} face-down cards`}>
           {p.handSlots.map((slot, index) => {
