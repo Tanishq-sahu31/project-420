@@ -15,7 +15,6 @@ services:
   - type: web
     name: project-420
     runtime: static
-    plan: free
     buildCommand: npm ci && npm run build --workspace shared && npm run build --workspace client
     staticPublishPath: ./client/dist
     envVars:
