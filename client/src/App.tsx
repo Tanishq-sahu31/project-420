@@ -86,6 +86,183 @@ function playGameSound(kind: 'select' | 'card' | 'deal' | 'challenge' | 'turn' |
     });
   } catch { /* Audio is optional; gameplay must never depend on it. */ }
 }
+
+function VideoTile({ name, stream, local = false, muted = false, cameraEnabled = true, status = 'connected' }: { name: string; stream?: MediaStream | null; local?: boolean; muted?: boolean; cameraEnabled?: boolean; status?: string }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.srcObject = stream ?? null;
+      if (stream) void videoRef.current.play().catch(() => undefined);
+    }
+  }, [stream]);
+  return <div className={`video-tile ${local ? 'is-local' : ''}`}>
+    {stream && cameraEnabled ? <video ref={videoRef} autoPlay playsInline muted={muted} /> : <div className="video-avatar">{name.slice(0,1).toUpperCase()}</div>}
+    <div className="video-tile-meta"><span>{name}{local ? ' · YOU' : ''}</span><small>{status}</small></div>
+  </div>;
+}
+
+function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; players: PublicGameSnapshot['players']; clientSocket: Socket | null }) {
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
+  const [mediaJoined, setMediaJoined] = useState(false);
+  const [cameraEnabled, setCameraEnabled] = useState(true);
+  const [microphoneEnabled, setMicrophoneEnabled] = useState(true);
+  const [speakerEnabled, setSpeakerEnabled] = useState(true);
+  const [peerMedia, setPeerMedia] = useState<Record<string, { cameraEnabled: boolean; microphoneEnabled: boolean }>>({});
+  const [peerStatus, setPeerStatus] = useState<Record<string, string>>({});
+  const [mediaError, setMediaError] = useState('');
+  const peersRef = useRef(new Map<string, RTCPeerConnection>());
+  const pendingIceRef = useRef(new Map<string, RTCIceCandidateInit[]>());
+
+  function sendSignal(to: string, payload: { description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) {
+    clientSocket?.emit('rtc:signal', { to, ...payload });
+  }
+  function createPeer(peerId: string, stream: MediaStream): RTCPeerConnection {
+    const existing = peersRef.current.get(peerId);
+    if (existing) return existing;
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] });
+    peersRef.current.set(peerId, pc);
+    stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+    pc.onicecandidate = (event) => { if (event.candidate) sendSignal(peerId, { candidate: event.candidate.toJSON() }); };
+    pc.ontrack = (event) => {
+      const incoming = event.streams[0];
+      if (incoming) setRemoteStreams((current) => ({ ...current, [peerId]: incoming }));
+    };
+    pc.onconnectionstatechange = () => setPeerStatus((current) => ({ ...current, [peerId]: pc.connectionState }));
+    pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState === 'failed') setPeerStatus((current) => ({ ...current, [peerId]: 'connection failed' }));
+    };
+    return pc;
+  }
+  async function acceptSignal(message: { from: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) {
+    const stream = localStreamRef.current;
+    if (!stream) return;
+    let pc = peersRef.current.get(message.from);
+    if (!pc) pc = createPeer(message.from, stream);
+    if (message.description) {
+      await pc.setRemoteDescription(new RTCSessionDescription(message.description));
+      const queued = pendingIceRef.current.get(message.from) ?? [];
+      for (const candidate of queued) await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => undefined);
+      pendingIceRef.current.delete(message.from);
+      if (message.description.type === 'offer') {
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        sendSignal(message.from, { description: pc.localDescription?.toJSON() });
+      }
+    } else if (message.candidate) {
+      if (pc.remoteDescription) await pc.addIceCandidate(new RTCIceCandidate(message.candidate)).catch(() => undefined);
+      else pendingIceRef.current.set(message.from, [...(pendingIceRef.current.get(message.from) ?? []), message.candidate]);
+    }
+  }
+  async function joinVideo() {
+    if (!clientSocket || mediaJoined) return;
+    setMediaError('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMediaError('Camera access requires HTTPS or localhost and a supported browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      setCameraEnabled(true);
+      setMicrophoneEnabled(true);
+      clientSocket.emit('rtc:join', { roomCode }, async (ack: Ack) => {
+        if (!ack?.ok) {
+          stream.getTracks().forEach((track) => track.stop());
+          localStreamRef.current = null;
+          setLocalStream(null);
+          setMediaError(ack?.error ?? 'Could not join video chat.');
+          return;
+        }
+        setMediaJoined(true);
+        const activePeers: string[] = ack.data?.peers ?? [];
+        for (const peerId of activePeers) {
+          const pc = createPeer(peerId, stream);
+          try {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            sendSignal(peerId, { description: pc.localDescription?.toJSON() });
+          } catch { setPeerStatus((current) => ({ ...current, [peerId]: 'could not connect' })); }
+        }
+        clientSocket.emit('rtc:media-state', { cameraEnabled: true, microphoneEnabled: true });
+      });
+    } catch (error) {
+      const name = error instanceof DOMException ? error.name : '';
+      setMediaError(name === 'NotAllowedError' ? 'Camera/microphone permission was denied. Allow access in your browser settings.' : name === 'NotFoundError' ? 'No camera or microphone was found. You can still play without video.' : 'Could not start your camera and microphone. Check that another app is not using them.');
+    }
+  }
+  function leaveVideo() {
+    clientSocket?.emit('rtc:leave');
+    peersRef.current.forEach((pc) => pc.close());
+    peersRef.current.clear();
+    pendingIceRef.current.clear();
+    localStreamRef.current?.getTracks().forEach((track) => track.stop());
+    localStreamRef.current = null;
+    setLocalStream(null);
+    setRemoteStreams({});
+    setPeerStatus({});
+    setPeerMedia({});
+    setMediaJoined(false);
+    setCameraEnabled(true);
+    setMicrophoneEnabled(true);
+  }
+  function toggleCamera() {
+    const next = !cameraEnabled;
+    localStreamRef.current?.getVideoTracks().forEach((track) => { track.enabled = next; });
+    setCameraEnabled(next);
+    clientSocket?.emit('rtc:media-state', { cameraEnabled: next, microphoneEnabled });
+  }
+  function toggleMicrophone() {
+    const next = !microphoneEnabled;
+    localStreamRef.current?.getAudioTracks().forEach((track) => { track.enabled = next; });
+    setMicrophoneEnabled(next);
+    clientSocket?.emit('rtc:media-state', { cameraEnabled, microphoneEnabled: next });
+  }
+  useEffect(() => {
+    if (!clientSocket) return;
+    const onSignal = (message: { from: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) => { void acceptSignal(message); };
+    const onPeerLeft = ({ peerId }: { peerId: string }) => {
+      peersRef.current.get(peerId)?.close();
+      peersRef.current.delete(peerId);
+      pendingIceRef.current.delete(peerId);
+      setRemoteStreams((current) => { const next = { ...current }; delete next[peerId]; return next; });
+      setPeerStatus((current) => { const next = { ...current }; delete next[peerId]; return next; });
+      setPeerMedia((current) => { const next = { ...current }; delete next[peerId]; return next; });
+    };
+    const onMediaState = ({ peerId, cameraEnabled: cam, microphoneEnabled: mic }: { peerId: string; cameraEnabled: boolean; microphoneEnabled: boolean }) => setPeerMedia((current) => ({ ...current, [peerId]: { cameraEnabled: cam, microphoneEnabled: mic } }));
+    clientSocket.on('rtc:signal', onSignal);
+    clientSocket.on('rtc:peer-left', onPeerLeft);
+    clientSocket.on('rtc:media-state', onMediaState);
+    return () => {
+      clientSocket.off('rtc:signal', onSignal);
+      clientSocket.off('rtc:peer-left', onPeerLeft);
+      clientSocket.off('rtc:media-state', onMediaState);
+      leaveVideo();
+    };
+  }, [clientSocket, roomCode]);
+  const remotePlayers = players.filter((player) => player.id !== clientSocket?.id && remoteStreams[player.id]);
+  const activeNames = players.filter((player) => player.id !== clientSocket?.id);
+  return <section className="video-chat-panel" aria-label="Live player video chat">
+    <div className="video-chat-heading"><div><span className="eyebrow">AT THE TABLE</span><h3>Live table chat <small>{mediaJoined ? '· CONNECTED' : '· CAMERA OFF'}</small></h3></div>
+      {!mediaJoined ? <button className="video-join-button" onClick={() => void joinVideo()}>📷 JOIN VIDEO</button> : <div className="video-controls">
+        <button className={cameraEnabled ? 'media-control active' : 'media-control'} onClick={toggleCamera} title="Toggle camera">{cameraEnabled ? '📷 CAMERA ON' : '🚫 CAMERA OFF'}</button>
+        <button className={microphoneEnabled ? 'media-control active' : 'media-control'} onClick={toggleMicrophone} title="Toggle microphone">{microphoneEnabled ? '🎤 MIC ON' : '🔇 MIC MUTED'}</button>
+        <button className={speakerEnabled ? 'media-control active' : 'media-control'} onClick={() => setSpeakerEnabled((value) => !value)} title="Toggle incoming audio">{speakerEnabled ? '🔊 SPEAKERS' : '🔈 MUTED'}</button>
+        <button className="media-control leave" onClick={leaveVideo}>LEAVE VIDEO</button>
+      </div>}
+    </div>
+    {mediaError && <p className="video-chat-error" role="alert">{mediaError}</p>}
+    {mediaJoined && <div className="video-tiles">
+      <VideoTile name={players.find((player) => player.id === clientSocket?.id)?.username ?? 'You'} stream={localStream} local muted cameraEnabled={cameraEnabled} status={microphoneEnabled ? 'MIC LIVE' : 'MIC MUTED'} />
+      {remotePlayers.map((player) => <VideoTile key={player.id} name={player.username} stream={remoteStreams[player.id]} muted={!speakerEnabled} cameraEnabled={peerMedia[player.id]?.cameraEnabled ?? true} status={`${peerStatus[player.id] ?? 'connecting'} · ${peerMedia[player.id]?.microphoneEnabled === false ? 'MIC MUTED' : 'MIC LIVE'}`} />)}
+      {activeNames.filter((player) => !remoteStreams[player.id]).map((player) => <div className="video-waiting" key={player.id}><div className="video-avatar">{player.username.slice(0,1).toUpperCase()}</div><b>{player.username}</b><small>{player.connected ? 'CAMERA NOT JOINED' : 'OFFLINE'}</small></div>)}
+    </div>}
+    {!mediaJoined && <p className="video-chat-hint">Camera and microphone stay OFF until you choose JOIN VIDEO. You can still play normally.</p>}
+  </section>;
+}
+
 export default function App() {
   const [username, setUsername] = useState('Player');
   const [theme, setTheme] = useState(() => localStorage.getItem('project420-theme') || 'classic');
@@ -279,6 +456,7 @@ export default function App() {
       </section></div>}</header>
     {!publicState ? <section className="welcome-card"><div className="eyebrow">THE CLASSIC GAME OF TRUST & DECEPTION</div><h1>One table.<br/><em>Zero honest friends.</em></h1><p className="intro">Pull up a chair, keep your cards close, and decide who’s telling the truth.</p><label>Your name<input value={username} maxLength={24} onChange={(e) => setUsername(e.target.value)} placeholder="Enter a nickname"/></label><div className="actions"><button className="primary" disabled={busy || !username.trim()} onClick={createRoom}>Create a room</button><div className="join-row"><input value={roomCode} onChange={(e) => setRoomCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ROOM CODE"/><button disabled={busy || !username.trim() || roomCode.length !== 6} onClick={joinRoom}>Join friends</button></div></div><div className="status-line">{message}</div></section> : <>
       <div className="room-strip"><span>ROOM <b>{publicState.roomCode}</b></span><span>{publicState.players.length}/6 PLAYERS</span><span>{publicState.status.toUpperCase()}</span></div>
+      <VideoChat key={publicState.roomCode} roomCode={publicState.roomCode} players={publicState.players} clientSocket={socket} />
       {publicState.status === 'lobby' && <section className="readiness-panel" aria-label="Player readiness">
         <div className="readiness-heading"><div><span className="eyebrow">LOBBY CHECKLIST</span><h2>Players & readiness</h2></div><span className="ready-total">{publicState.players.filter((player) => player.ready).length}/{publicState.players.length} READY</span></div>
         <ul className="readiness-list">{publicState.players.map((player) => <li key={player.id} className={player.ready ? 'is-ready' : 'not-ready'}>
