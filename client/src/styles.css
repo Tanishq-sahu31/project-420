@@ -330,3 +330,36 @@
  .table-customizer label{flex:1 1 145px;display:flex;flex-direction:column;align-items:stretch;gap:5px}
  .table-customizer select{width:100%;min-width:0}
 }
+
+
+/* Lobby readiness checklist pinned to the upper-left of the game layout. */
+.readiness-panel{
+  position:relative;z-index:8;width:min(360px,100%);margin:4px 0 12px;
+  padding:14px 16px 12px;border:1px solid #71805e;border-radius:9px;
+  color:#f1eddf;background:linear-gradient(145deg,#17271ddd,#101b15f2);
+  box-shadow:0 10px 28px #0005,inset 0 1px 0 #ffffff0c;
+  backdrop-filter:blur(8px);
+}
+.readiness-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.readiness-heading h2{font:600 17px 'Playfair Display',serif;margin:4px 0 0;color:#f3ead6}
+.ready-total{flex:none;padding:6px 8px;border:1px solid #7d916c;border-radius:20px;color:#cce0b9;font:700 9px 'DM Mono',monospace;letter-spacing:.08em}
+.readiness-list{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.readiness-list li{display:flex;align-items:center;gap:9px;min-height:30px;padding:5px 7px;border-radius:5px;background:#ffffff06}
+.readiness-check{width:19px;height:19px;flex:none;display:grid;place-items:center;border:1px solid #8d987e;border-radius:50%;color:#aeb9a5;font-size:12px}
+.readiness-name{display:flex;align-items:center;gap:6px;min-width:0;flex:1;font-size:11px;font-weight:700;color:#eee8d9}
+.readiness-name small{font:700 7px 'DM Mono',monospace;letter-spacing:.08em;padding:3px 4px;border-radius:3px;background:#ffffff12;color:#d5bd86}
+.readiness-status{font:700 8px 'DM Mono',monospace;letter-spacing:.08em;color:#c4a5a0}
+.readiness-list li.is-ready .readiness-check{border-color:#9bc17a;background:#38533b;color:#e5f4d8}
+.readiness-list li.is-ready .readiness-status{color:#b9d69c}
+.readiness-list li.not-ready .readiness-status{color:#e0ad86}
+.readiness-actions{display:flex;gap:7px;margin-top:11px}
+.readiness-actions button{flex:1;min-width:0;padding:10px 9px;border-radius:5px;font-size:9px;font-weight:900;letter-spacing:.08em;cursor:pointer}
+.readiness-actions .ready-button{border:1px solid #d8c18e;background:linear-gradient(180deg,#405d43,#294331);color:#fff2d4}
+.readiness-actions .ready-confirmed{border:1px solid #6f9362;background:#263e2b;color:#c9e6b5;cursor:default}
+.readiness-actions button:disabled{opacity:.7;cursor:not-allowed}
+.readiness-hint{margin:9px 0 0;color:#b7bcae;font-size:9px;line-height:1.4}
+@media(max-width:700px){
+ .readiness-panel{width:100%;max-width:none;margin:4px 0 10px;padding:12px}
+ .readiness-heading h2{font-size:16px}
+ .readiness-actions button{font-size:8px;padding:10px 6px}
+}
