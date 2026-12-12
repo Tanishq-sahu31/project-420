@@ -74,7 +74,6 @@ describe('custom challenge rules', () => {
   });
 });
 
-
 describe('pile collection updates the private hand', () => {
   it('sends every collected card face to the collector and appends them after existing cards', () => {
     const room = startedRoom();
@@ -82,11 +81,13 @@ describe('pile collection updates the private hand', () => {
     const challenger = room.players[1];
     const originalCard = original.hand[0];
     const challengerExistingIds = challenger.hand.map((card) => card.id);
-    const claimedRank = originalCard.rank === 'K' ? 'Q' : 'K';
 
+    // A truthful claim means the challenger collects the pile.
+    const claimedRank = originalCard.rank;
     playCards(room, original.id, [originalCard.id], claimedRank, 1000);
     const result = resolveChallenge(room, challenger.id);
 
+    expect(result.truthful).toBe(true);
     expect(result.collectorId).toBe(challenger.id);
     const privateState = privateSnapshot(room, challenger.id);
     expect(privateState.hand).toHaveLength(challengerExistingIds.length + 1);
