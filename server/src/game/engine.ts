@@ -118,10 +118,19 @@ function requirePlayer(room: GameRoom, playerId: string): GamePlayer {
   if (!player) throw new Error('Player is not in this room');
   return player;
 }
+function completeHandOrder(player: GamePlayer): string[] {
+  const handIds = new Set(player.hand.map((card) => card.id));
+  const ordered = player.handOrder.filter((id, index, all) => handIds.has(id) && all.indexOf(id) === index);
+  const orderedSet = new Set(ordered);
+  for (const card of player.hand) {
+    if (!orderedSet.has(card.id)) ordered.push(card.id);
+  }
+  return ordered;
+}
 export function publicSnapshot(room: GameRoom): PublicGameSnapshot {
   return {
     roomCode: room.code, status: room.status,
-    players: room.players.map((p) => ({ id: p.id, username: p.username, avatar: p.avatar, cardCount: p.hand.length, handSlots: p.handOrder.map((id) => `slot:${id}`), ready: p.ready, connected: p.connected, isHost: p.id === room.hostId })),
+    players: room.players.map((p) => ({ id: p.id, username: p.username, avatar: p.avatar, cardCount: p.hand.length, handSlots: completeHandOrder(p).map((id) => `slot:${id}`), ready: p.ready, connected: p.connected, isHost: p.id === room.hostId })),
     currentPlayerId: room.currentPlayerId, pileCount: room.discardPile.length,
     latestClaim: room.latestBatch ? { playerId: room.latestBatch.playerId, rank: room.latestBatch.claimedRank, count: room.latestBatch.cards.length, createdAt: room.latestBatch.createdAt } : null,
     challengeEndsAt: room.challengeEndsAt, winnerId: room.winnerId
@@ -130,14 +139,8 @@ export function publicSnapshot(room: GameRoom): PublicGameSnapshot {
 export function privateSnapshot(room: GameRoom, playerId: string): PrivateGameSnapshot {
   const player = requirePlayer(room, playerId);
   const cardsById = new Map(player.hand.map((card) => [card.id, card]));
-  const ordered = player.handOrder
+  const ordered = completeHandOrder(player)
     .map((id) => cardsById.get(id))
     .filter((card): card is NonNullable<typeof card> => Boolean(card));
-  const orderedIds = new Set(ordered.map((card) => card.id));
-  // Defensive recovery: never let a stale/missing order entry hide a card
-  // from its owner. Missing cards are appended in their current server order.
-  for (const card of player.hand) {
-    if (!orderedIds.has(card.id)) ordered.push(card);
-  }
   return { ...publicSnapshot(room), hand: ordered.map((card) => ({ ...card })) };
 }
