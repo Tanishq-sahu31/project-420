@@ -173,6 +173,19 @@ export default function App() {
     <header className="topbar"><div className="brand-mark">420</div><div><div className="brand-title">PROJECT 420</div><div className="brand-subtitle">SAME FRIENDS. SAME BLUFFS. NEW TABLE.</div></div><div className="online-pill"><span/> LIVE TABLE</div></header>
     {!publicState ? <section className="welcome-card"><div className="eyebrow">THE CLASSIC GAME OF TRUST & DECEPTION</div><h1>One table.<br/><em>Zero honest friends.</em></h1><p className="intro">Pull up a chair, keep your cards close, and decide who’s telling the truth.</p><label>Your name<input value={username} maxLength={24} onChange={(e) => setUsername(e.target.value)} placeholder="Enter a nickname"/></label><div className="actions"><button className="primary" disabled={busy || !username.trim()} onClick={createRoom}>Create a room</button><div className="join-row"><input value={roomCode} onChange={(e) => setRoomCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ROOM CODE"/><button disabled={busy || !username.trim() || roomCode.length !== 6} onClick={joinRoom}>Join friends</button></div></div><div className="status-line">{message}</div></section> : <>
       <div className="room-strip"><span>ROOM <b>{publicState.roomCode}</b></span><span>{publicState.players.length}/6 PLAYERS</span><span>{publicState.status.toUpperCase()}</span></div>
+      {publicState.status === 'lobby' && <section className="readiness-panel" aria-label="Player readiness">
+        <div className="readiness-heading"><div><span className="eyebrow">LOBBY CHECKLIST</span><h2>Players & readiness</h2></div><span className="ready-total">{publicState.players.filter((player) => player.ready).length}/{publicState.players.length} READY</span></div>
+        <ul className="readiness-list">{publicState.players.map((player) => <li key={player.id} className={player.ready ? 'is-ready' : 'not-ready'}>
+          <span className="readiness-check" aria-label={player.ready ? 'Ready' : 'Not ready'}>{player.ready ? '✓' : '○'}</span>
+          <span className="readiness-name">{player.username}{player.isHost ? <small>HOST</small> : null}{player.id === socket?.id ? <small>YOU</small> : null}</span>
+          <span className="readiness-status">{player.ready ? 'READY' : 'NOT READY'}</span>
+        </li>)}</ul>
+        <div className="readiness-actions">
+          <button className={me?.ready ? 'ready-confirmed' : 'ready-button'} disabled={busy || !!me?.ready} onClick={() => request(EVENTS.ROOM_READY, { roomCode })}>{me?.ready ? '✓ YOU ARE READY' : "I'M READY"}</button>
+          {me?.isHost && <button className="primary" disabled={busy || publicState.players.length < 2 || !publicState.players.every((player) => player.ready)} onClick={() => request(EVENTS.ROOM_START, { roomCode })}>DEAL THE CARDS</button>}
+        </div>
+        {!publicState.players.every((player) => player.ready) && <p className="readiness-hint">Waiting for {publicState.players.filter((player) => !player.ready).length} player(s) to get ready.</p>}
+      </section>}
       <section className="table-customizer" aria-label="Table appearance settings">
         <label>ROOM THEME
           <select value={theme} onChange={(e) => setTheme(e.target.value)} aria-label="Choose room theme">
@@ -220,7 +233,7 @@ export default function App() {
           <div className="flying-card-backs">{Array.from({ length: Math.min(12, actionAnimation.pileCardCount ?? 0) }, (_, index) => <motion.i key={index} initial={{ y: -30, x: (index - 5.5) * 3, rotate: -8 + index * 1.4, opacity: 0, scale: .55 }} animate={{ y: [ -30, 8 + (index % 3) * 8, 42 + (index % 4) * 5 ], x: [ (index - 5.5) * 3, (index - 5.5) * 15, (index - 5.5) * 25 ], rotate: [ -8 + index * 1.4, (index - 5.5) * 13, (index - 5.5) * 19 ], opacity: [0, 1, 1], scale: [ .55, 1, .88 ] }} transition={{ duration: 1.05, delay: index * .045, ease: 'easeOut' }} />)}</div>
           <div className="party-confetti" aria-hidden="true">{['🤣','😂','🃏','💀','🤣','😂'].map((emoji, index) => <motion.i key={index} initial={{ opacity: 0, y: 12, x: 0, rotate: 0 }} animate={{ opacity: [0, 1, 0], y: [-5, -48 - (index % 3) * 13], x: [(index - 2.5) * 13, (index - 2.5) * 34], rotate: [0, (index % 2 ? 1 : -1) * 35] }} transition={{ duration: 1.2, delay: .15 + index * .08 }}>{emoji}</motion.i>)}</div>
         </div>}</motion.div></div>}</section>
-      {publicState.status === 'lobby' && <div className="lobby-actions"><p>Everyone ready? The host can deal the cards when the table is set.</p><button onClick={() => request(EVENTS.ROOM_READY, { roomCode })}>I'm ready</button><button className="primary" onClick={() => request(EVENTS.ROOM_START, { roomCode })}>Deal the cards</button></div>}
+
       {privateState && publicState.status === 'playing' && <section className="hand-panel"><div className="hand-heading"><div><div className="eyebrow">YOUR HAND</div><h2>{orderedHand.length} cards <span>· drag cards to arrange them your way</span></h2><div className="hand-tip">Grab a card and move it left or right. Your opponents see the card backs rearrange.</div></div><div className="play-controls"><select value={claim} onChange={(e) => setClaim(e.target.value as Rank)} aria-label="Claimed rank">{['A','2','3','4','5','6','7','8','9','10','J','Q','K'].map(r => <option key={r} value={r}>{r}</option>)}</select><button className="primary" disabled={!selectedCount || !isMyTurn || busy} onClick={play}>Play {selectedCount || ''} cards</button></div></div>
         <Reorder.Group axis="x" values={orderedHand} onReorder={(next) => { orderedHandRef.current = next; setOrderedHand(next); }} className="hand-cards" as="div" style={{ '--hand-count': orderedHand.length } as CSSProperties}>
           {orderedHand.map((card, index) => {
