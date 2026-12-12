@@ -468,7 +468,8 @@ export default function App() {
       </section></div>}</header>
     {!publicState ? <section className="welcome-card"><div className="eyebrow">THE CLASSIC GAME OF TRUST & DECEPTION</div><h1>One table.<br/><em>Zero honest friends.</em></h1><p className="intro">Pull up a chair, keep your cards close, and decide who’s telling the truth.</p><label>Your name<input value={username} maxLength={24} onChange={(e) => setUsername(e.target.value)} placeholder="Enter a nickname"/></label><div className="actions"><button className="primary" disabled={busy || !username.trim()} onClick={createRoom}>Create a room</button><div className="join-row"><input value={roomCode} onChange={(e) => setRoomCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ROOM CODE"/><button disabled={busy || !username.trim() || roomCode.length !== 6} onClick={joinRoom}>Join friends</button></div></div><div className="status-line">{message}</div></section> : <>
       <div className="room-strip"><span>ROOM <b>{publicState.roomCode}</b></span><span>{publicState.players.length}/6 PLAYERS</span><span>{publicState.status.toUpperCase()}</span></div>
-      <VideoChat key={publicState.roomCode} roomCode={publicState.roomCode} players={publicState.players} clientSocket={socket} />
+      <div className="game-layout">
+      <div className="game-main">
       {publicState.status === 'lobby' && <section className="readiness-panel" aria-label="Player readiness">
         <div className="readiness-heading"><div><span className="eyebrow">LOBBY CHECKLIST</span><h2>Players & readiness</h2></div><span className="ready-total">{publicState.players.filter((player) => player.ready).length}/{publicState.players.length} READY</span></div>
         <ul className="readiness-list">{publicState.players.map((player) => <li key={player.id} className={player.ready ? 'is-ready' : 'not-ready'}>
@@ -535,6 +536,11 @@ export default function App() {
         <p className="hint">Drag with your mouse or finger to reorder. Click cards to select them for a play. New cards are added to the end of your hand.</p>
       </section>}
       {publicState.status === 'finished' && <div className="status-line">Winner: {publicState.winnerId}</div>}
+      </div>
+      <aside className="game-sidebar" aria-label="Video chat sidebar">
+        <VideoChat key={publicState.roomCode} roomCode={publicState.roomCode} players={publicState.players} clientSocket={socket} />
+      </aside>
+      </div>
     </>}
     <footer><span>PROJECT 420</span><span>PLAY THE PLAYER, NOT JUST THE CARDS.</span></footer>
   </main>;
