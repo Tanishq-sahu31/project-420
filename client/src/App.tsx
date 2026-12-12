@@ -44,7 +44,7 @@ export default function App() {
         }, 1500);
       });
       socket.on('game:skip-result', (result) => {
-        const skipped = 'A player';
+        const skipped = result.skippedPlayerName ?? 'A player';
         setMessage(`${skipped} skipped. The turn passes to the next player.`);
         setActionAnimation({ kind: 'skip', ...result, skippedName: skipped });
         if (animationTimer.current) window.clearTimeout(animationTimer.current);
