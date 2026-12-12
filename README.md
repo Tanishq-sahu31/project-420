@@ -30,7 +30,7 @@ MongoDB is optional in this first milestone: live room/game state is held in mem
 - If every played card matches, the challenger collects the entire pile and the original player plays next.
 
 ## Development status
-Phase 1 foundation and the initial Phase 2 game engine are implemented in this source package. Real browser UI, WebRTC, persistence, reconnection tokens, and deployment are not yet complete. Do not treat the project as production-ready until those milestones and their tests are finished.
+The browser game UI, room engine, and opt-in WebRTC camera/microphone mesh are implemented. Persistent storage, durable reconnection, TURN relay configuration, automated browser tests, and production deployment hardening remain outstanding. Do not treat the project as production-ready until those milestones and their tests are finished.
 
 
 ## Turn-flow fix
@@ -58,3 +58,22 @@ The custom challenge outcomes remain unchanged.
 
 After replacing the project files, run `npm install`, `npm run typecheck`,
 `npm test`, then `npm run dev`.
+
+
+## Live webcam and voice chat
+
+- Camera and microphone are OFF until a player explicitly selects **JOIN VIDEO**.
+- Players can independently toggle their camera, microphone, and incoming speakers, or leave video chat without leaving the card game.
+- Signalling is relayed through the room's existing Socket.IO server. Media itself travels peer-to-peer using browser WebRTC.
+- The first implementation uses public STUN servers and a mesh topology suitable for the current 2–6 player room size.
+- Camera access requires HTTPS on deployed sites (localhost is allowed for local development). Each player must grant browser permission.
+- STUN alone cannot guarantee connections through every strict NAT/firewall. For reliable public deployment, configure a TURN service and add its credentials to the WebRTC iceServers configuration. Do not expose TURN credentials in a public repository.
+- No audio or video is recorded or uploaded by this feature. Media is not stored by the game server.
+
+### Local testing
+
+1. Pull the latest changes and run `npm install` then `npm run dev`.
+2. Open the game in two or more browser windows/devices and join the same room.
+3. In each client, click **JOIN VIDEO** and allow camera/microphone access.
+4. Test camera, microphone, speaker mute, and **LEAVE VIDEO** independently.
+5. For remote-device testing, use an HTTPS deployment; plain HTTP camera access is generally restricted to localhost.
