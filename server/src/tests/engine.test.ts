@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDeck, secureShuffle } from '../game/deck.js';
-import { addPlayer, createPlayer, createRoom, playCards, privateSnapshot, publicSnapshot, resolveChallenge, setReady, startGame } from '../game/engine.js';
+import { addPlayer, createPlayer, createRoom, playCards, privateSnapshot, publicSnapshot, resolveChallenge, setReady, skipTurn, startGame } from '../game/engine.js';
 import type { GameRoom } from '../game/types.js';
 
 function startedRoom(): GameRoom {
@@ -71,6 +71,37 @@ describe('custom challenge rules', () => {
     expect(room.latestBatch?.playerId).toBe('B');
     expect(room.latestBatch?.cards).toHaveLength(1);
     expect(room.challengeEndsAt).toBe(12000);
+  });
+});
+
+describe('skip turn', () => {
+  it('passes the turn to the next player without changing cards or clearing the pending claim', () => {
+    const room = startedRoom();
+    const first = room.players[0];
+    const second = room.players[1];
+    const third = room.players[2];
+    const played = first.hand[0];
+
+    playCards(room, first.id, [played.id], played.rank, 1000);
+    expect(room.currentPlayerId).toBe(second.id);
+    const pileBefore = room.discardPile.map((card) => card.id);
+    const secondHandBefore = second.hand.map((card) => card.id);
+
+    const result = skipTurn(room, second.id);
+
+    expect(result.skippedPlayerId).toBe(second.id);
+    expect(result.skippedPlayerName).toBe(second.username);
+    expect(result.nextPlayerId).toBe(third.id);
+    expect(room.currentPlayerId).toBe(third.id);
+    expect(room.discardPile.map((card) => card.id)).toEqual(pileBefore);
+    expect(second.hand.map((card) => card.id)).toEqual(secondHandBefore);
+    expect(room.latestBatch?.playerId).toBe(first.id);
+    expect(room.challengeEndsAt).not.toBeNull();
+  });
+
+  it('rejects skipping when it is not the player’s turn', () => {
+    const room = startedRoom();
+    expect(() => skipTurn(room, 'B')).toThrow('It is not your turn');
   });
 });
 
