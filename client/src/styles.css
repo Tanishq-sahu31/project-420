@@ -99,3 +99,32 @@
 .card-slot[style*="z-index: 500"]{z-index:500!important}
 @media(max-width:700px){.hand-cards{min-height:185px;padding:18px 12px 20px}.card-slot{height:150px}.card-slot .playing-card{width:68px;height:104px}.action-animation-card{padding:13px}.action-animation-card>strong{font-size:14px}.revealed-card{width:36px;height:52px}}
 @media(prefers-reduced-motion:reduce){.revealed-card{animation:none}.challenge,.skip-turn{transition:none}}
+
+
+/* The pile-collector gets a playful, over-the-top victory roast. */
+.action-animation.pile-collect{z-index:40}
+.action-animation.pile-collect .action-animation-card{
+  position:relative;
+  overflow:visible;
+  min-height:245px;
+  border:1px solid #e8c77f;
+  background:radial-gradient(ellipse at 50% 0%,#49663b 0%,#263d2c 48%,#17251c 100%);
+  box-shadow:0 18px 60px #000b,0 0 32px #d4ad5a25,inset 0 0 0 2px #ffffff0c;
+}
+.pile-party{position:relative;width:100%;display:flex;align-items:center;flex-direction:column;gap:7px;overflow:visible}
+.laughing-face{font-size:76px;line-height:1.05;filter:drop-shadow(0 7px 5px #0008);transform-origin:50% 80%}
+.pile-party>strong{max-width:100%;font:900 clamp(14px,2.2vw,20px)/1.15 'DM Sans',sans-serif;letter-spacing:.055em;color:#ffe09b;text-shadow:0 2px 0 #653c20,0 4px 12px #0009}
+.pile-party>span{font-size:12px;color:#f5ead3}
+.laughing-caption{font:700 9px 'DM Mono',monospace;letter-spacing:.12em;color:#b8d29e}
+.pile-party .flying-card-backs{height:65px;margin-top:0}
+.party-confetti{position:absolute;inset:-8px 0 auto;height:95px;pointer-events:none}
+.party-confetti i{position:absolute;left:50%;top:25px;font-style:normal;font-size:19px;text-shadow:0 2px 5px #0008}
+@media(max-width:700px){
+  .action-animation.pile-collect{width:min(360px,94%)}
+  .action-animation.pile-collect .action-animation-card{min-height:225px;padding:12px}
+  .laughing-face{font-size:62px}
+  .pile-party>strong{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  .laughing-face,.party-confetti i{animation:none!important}
+}
