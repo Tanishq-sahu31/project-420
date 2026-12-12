@@ -1,6 +1,6 @@
 import type { Server } from 'socket.io';
 import { z } from 'zod';
-import { createPlayer, createRoom, addPlayer, setReady, startGame, reorderHand, playCards, resolveChallenge, skipTurn, publicSnapshot, privateSnapshot } from '../game/engine.js';
+import { createPlayer, createRoom, addPlayer, setReady, startGame, reorderHand, setSelectedCards, playCards, resolveChallenge, skipTurn, publicSnapshot, privateSnapshot } from '../game/engine.js';
 import type { GameRoom } from '../game/types.js';
 import { EVENTS } from './protocol.js';
 import { RANKS } from '@project420/shared';
@@ -43,6 +43,11 @@ export function registerSocketHandlers(io: Server): void {
       const input = reorderSchema.parse(raw); const { room, playerId } = getRoomAndPlayer(socket);
       if (input.roomCode !== room.code) throw new Error('Room mismatch');
       reorderHand(room, playerId, input.cardIds); broadcastRoom(io, room); return { ok: true };
+    }));
+    socket.on(EVENTS.HAND_SELECT, (raw, ack) => safeAck(ack, () => {
+      const input = reorderSchema.parse(raw); const { room, playerId } = getRoomAndPlayer(socket);
+      if (input.roomCode !== room.code) throw new Error('Room mismatch');
+      setSelectedCards(room, playerId, input.cardIds); broadcastRoom(io, room); return { ok: true };
     }));
     socket.on(EVENTS.CARD_PLAY, (raw, ack) => safeAck(ack, () => {
       const input = playSchema.parse(raw); const { room, playerId } = getRoomAndPlayer(socket);
