@@ -131,7 +131,15 @@ export default function App() {
   }
   function createRoom() { request(EVENTS.ROOM_CREATE, { username, challengeSeconds: 10 }); }
   function joinRoom() { request(EVENTS.ROOM_JOIN, { username, roomCode: roomCode.toUpperCase() }); }
-  function toggleCard(id: string) { setSelected((old) => old.includes(id) ? old.filter((x) => x !== id) : [...old, id]); }
+  function toggleCard(id: string) {
+    setSelected((old) => {
+      const next = old.includes(id) ? old.filter((x) => x !== id) : [...old, id];
+      if (roomCode) connect().emit(EVENTS.HAND_SELECT, { roomCode, cardIds: next }, (ack: Ack) => {
+        if (!ack?.ok) setMessage(ack?.error ?? 'Could not sync selected cards.');
+      });
+      return next;
+    });
+  }
   function play() { if (!roomCode || !selected.length) return; request(EVENTS.CARD_PLAY, { roomCode, cardIds: selected, claimedRank: claim }); setSelected([]); }
   function commitHandOrder(cards: Card[]) {
     orderedHandRef.current = cards;
@@ -216,6 +224,7 @@ export default function App() {
             // transitions animate each slot safely when the order changes.
             return <i
               key={slot}
+              className={p.selectedHandSlots?.includes(slot) ? 'opponent-card-selected' : ''}
               style={{
                 zIndex: index + 1,
                 '--back-x': `${offsetX}px`,
