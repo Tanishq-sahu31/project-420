@@ -70,6 +70,8 @@ function CardFace({ card, index }: { card: Card; index: number }) {
 
 export default function App() {
   const [username, setUsername] = useState('Player');
+  const [theme, setTheme] = useState(() => localStorage.getItem('project420-theme') || 'classic');
+  const [tableStyle, setTableStyle] = useState(() => localStorage.getItem('project420-table') || 'emerald');
   const [roomCode, setRoomCode] = useState('');
   const [publicState, setPublicState] = useState<PublicGameSnapshot | null>(null);
   const [privateState, setPrivateState] = useState<PrivateGameSnapshot | null>(null);
@@ -167,10 +169,22 @@ export default function App() {
   }, [privateState, orderedHand.length]);
   useEffect(() => () => { if (animationTimer.current) window.clearTimeout(animationTimer.current); }, []);
 
-  return <main className="app-shell">
+  return <main className="app-shell" data-theme={theme} data-table={tableStyle}>
     <header className="topbar"><div className="brand-mark">420</div><div><div className="brand-title">PROJECT 420</div><div className="brand-subtitle">SAME FRIENDS. SAME BLUFFS. NEW TABLE.</div></div><div className="online-pill"><span/> LIVE TABLE</div></header>
     {!publicState ? <section className="welcome-card"><div className="eyebrow">THE CLASSIC GAME OF TRUST & DECEPTION</div><h1>One table.<br/><em>Zero honest friends.</em></h1><p className="intro">Pull up a chair, keep your cards close, and decide who’s telling the truth.</p><label>Your name<input value={username} maxLength={24} onChange={(e) => setUsername(e.target.value)} placeholder="Enter a nickname"/></label><div className="actions"><button className="primary" disabled={busy || !username.trim()} onClick={createRoom}>Create a room</button><div className="join-row"><input value={roomCode} onChange={(e) => setRoomCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ROOM CODE"/><button disabled={busy || !username.trim() || roomCode.length !== 6} onClick={joinRoom}>Join friends</button></div></div><div className="status-line">{message}</div></section> : <>
       <div className="room-strip"><span>ROOM <b>{publicState.roomCode}</b></span><span>{publicState.players.length}/6 PLAYERS</span><span>{publicState.status.toUpperCase()}</span></div>
+      <section className="table-customizer" aria-label="Table appearance settings">
+        <label>ROOM THEME
+          <select value={theme} onChange={(e) => setTheme(e.target.value)} aria-label="Choose room theme">
+            <option value="classic">Classic Gold</option><option value="neon">Neon Night</option><option value="royal">Royal Lounge</option>
+          </select>
+        </label>
+        <label>TABLE FELT
+          <select value={tableStyle} onChange={(e) => setTableStyle(e.target.value)} aria-label="Choose table felt">
+            <option value="emerald">Emerald Green</option><option value="midnight">Midnight Blue</option><option value="burgundy">Burgundy Red</option><option value="ocean">Ocean Teal</option>
+          </select>
+        </label>
+      </section>
       <section className="table-scene"><div className="table-felt"><div className="table-center"><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== socket?.id && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
         <div className="seats">{publicState.players.map((p, i) => <div className={`seat seat-${i}`} key={p.id}><div className="avatar">{p.username.slice(0,1).toUpperCase()}</div><b>{p.username}{p.isHost ? ' ★' : ''}</b><span>{p.cardCount} cards</span><div className="mini-hand" aria-label={`${p.cardCount} face-down cards`}>
           {p.handSlots.map((slot, index) => {
