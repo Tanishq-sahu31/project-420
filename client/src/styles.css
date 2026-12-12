@@ -128,3 +128,84 @@
 @media(prefers-reduced-motion:reduce){
   .laughing-face,.party-confetti i{animation:none!important}
 }
+
+
+/* Cleaner, higher-contrast table centre and clear separation from the host seat. */
+.table-scene{overflow:visible}
+.table-center{
+  gap:12px;
+  width:min(230px,58vw);
+  padding:16px 18px;
+  border:1px solid #d5bd8752;
+  border-radius:14px;
+  background:linear-gradient(180deg,#10251ddf,#102019c9);
+  box-shadow:0 12px 32px #0005,inset 0 1px 0 #ffffff12;
+  backdrop-filter:blur(5px);
+}
+.pile-stack{
+  width:78px;
+  height:108px;
+  box-shadow:0 7px 18px #0009,0 0 0 3px #f0e4ca18;
+}
+.pile-count{font-size:32px;line-height:1.1}
+.pile-stack small{
+  display:block;
+  max-width:62px;
+  text-align:center;
+  line-height:1.35;
+  font-size:8px;
+  font-weight:700;
+  letter-spacing:.09em;
+  text-shadow:0 2px 5px #000;
+}
+.claim-label{
+  color:#ffe1a6;
+  font:800 14px/1.35 'DM Sans',sans-serif;
+  letter-spacing:.07em;
+  text-align:center;
+  text-shadow:0 2px 6px #000;
+}
+.claim-label small{
+  color:#d9e6d3;
+  font-size:9px;
+  font-weight:600;
+  letter-spacing:.18em;
+  line-height:1.5;
+}
+.claim-label.muted{
+  color:#e0eadb;
+  font:800 12px/1.4 'DM Sans',sans-serif;
+  letter-spacing:.1em;
+  text-shadow:0 2px 6px #000;
+}
+.table-center .challenge,.table-center .skip-turn{
+  width:100%;
+  min-height:46px;
+  padding:12px 14px;
+  border-radius:7px;
+  font-size:13px;
+  line-height:1.2;
+  letter-spacing:.1em;
+  text-shadow:0 1px 2px #0005;
+  box-shadow:0 4px 0 #0b1710,0 7px 14px #0005;
+}
+.table-center .skip-turn{
+  color:#fff4d9;
+  border:1px solid #d9c18e;
+  background:linear-gradient(180deg,#405d43,#294331);
+}
+.table-center .challenge{
+  color:#fff;
+  background:linear-gradient(180deg,#ad493c,#87342d);
+  border-color:#f0b4a2;
+}
+.seat-0{bottom:-100px}
+@media(max-width:700px){
+  .table-center{width:min(205px,60vw);padding:12px 14px;gap:10px}
+  .pile-stack{width:66px;height:92px}
+  .pile-count{font-size:27px}
+  .claim-label{font-size:12px}
+  .claim-label.muted{font-size:10px}
+  .table-center .challenge,.table-center .skip-turn{min-height:42px;font-size:11px}
+  .seat-0{bottom:-88px}
+}
