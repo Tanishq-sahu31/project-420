@@ -78,3 +78,20 @@ After replacing the project files, run `npm install`, `npm run typecheck`,
 3. In each client, click **JOIN VIDEO** and allow camera/microphone access.
 4. Test camera, microphone, speaker mute, and **LEAVE VIDEO** independently.
 5. For remote-device testing, use an HTTPS deployment; plain HTTP camera access is generally restricted to localhost.
+
+
+## Play online
+
+- **Live game:** https://project-420-4mtx.onrender.com
+- **Backend API:** https://project-420-api.onrender.com
+- **Backend health check:** https://project-420-api.onrender.com/health
+
+Open the live game link, enter a display name, and create a room. Share the room code with friends so they can join from their own browsers. The backend is hosted separately from the static frontend; the frontend connects to the backend through the `VITE_SERVER_URL` setting, and the backend allows the deployed frontend origin through `CLIENT_ORIGIN`.
+
+### Deployment notes
+
+- Both services are hosted on Render using the repository's `render.yaml` Blueprint.
+- The free backend service may spin down after inactivity, so the first request can take a little longer while it wakes up.
+- The live health endpoint above can be opened to check whether the backend is responding.
+- Camera and microphone use browser WebRTC and require HTTPS plus user permission. Peer-to-peer media connectivity may vary by network; a TURN relay is recommended for reliable connections across restrictive NATs/firewalls.
+- This is a hobby multiplayer game deployment, not a production-hardened service. Game rooms are held in server memory and can be lost when the service restarts or sleeps.
