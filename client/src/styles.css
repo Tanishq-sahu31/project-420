@@ -454,3 +454,10 @@
  .table-felt[data-shape="rectangle"]{height:330px;border-radius:22px}
  .table-felt[data-shape="octagon"],.table-felt[data-shape="hexagon"]{height:340px}
 }
+
+/* Polygon table artwork lives on a pseudo-element so player seats remain visible outside the felt edge. */
+.table-felt[data-shape="octagon"],.table-felt[data-shape="hexagon"]{background:transparent;border:0;box-shadow:none;clip-path:none}
+.table-felt[data-shape="octagon"]::after,.table-felt[data-shape="hexagon"]::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse,#382b4d 0,#241b35 68%,#171222 100%);border:12px solid #8e70a3;box-shadow:0 18px 0 #20172a,0 28px 50px #0009,inset 0 0 0 2px #ffffff25}
+.table-felt[data-shape="octagon"]::after{clip-path:polygon(24% 0,76% 0,100% 24%,100% 76%,76% 100%,24% 100%,0 76%,0 24%)}
+.table-felt[data-shape="hexagon"]::after{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+.table-felt[data-shape="octagon"]::before,.table-felt[data-shape="hexagon"]::before{z-index:1}
