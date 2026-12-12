@@ -90,6 +90,8 @@ export default function App() {
   const [username, setUsername] = useState('Player');
   const [theme, setTheme] = useState(() => localStorage.getItem('project420-theme') || 'classic');
   const [tableStyle, setTableStyle] = useState(() => localStorage.getItem('project420-table') || 'emerald');
+  const [tableShape, setTableShape] = useState(() => localStorage.getItem('project420-shape') || 'oval');
+  const [tablePrint, setTablePrint] = useState(() => localStorage.getItem('project420-print') || 'classic');
   const [background, setBackground] = useState(() => localStorage.getItem('project420-background') || 'studio');
   const [customBackground, setCustomBackground] = useState<string | null>(null);
   const [audioEnabled, setAudioEnabled] = useState(false);
@@ -235,7 +237,7 @@ export default function App() {
   }, [background, customBackground]);
   useEffect(() => () => { if (animationTimer.current) window.clearTimeout(animationTimer.current); }, []);
 
-  return <main className="app-shell" data-theme={theme} data-table={tableStyle}>
+  return <main className="app-shell" data-theme={theme} data-table={tableStyle} data-table-shape={tableShape} data-table-print={tablePrint}>
     <header className="topbar"><div className="brand-mark">420</div><div><div className="brand-title">PROJECT 420</div><div className="brand-subtitle">SAME FRIENDS. SAME BLUFFS. NEW TABLE.</div></div><div className="topbar-actions"><button type="button" className={appearanceOpen ? "appearance-trigger active" : "appearance-trigger"} aria-expanded={appearanceOpen} aria-controls="appearance-panel" onClick={() => setAppearanceOpen((open) => !open)}><span className="appearance-trigger-icon">⚙</span> APPEARANCE <span className="appearance-chevron">{appearanceOpen ? "▴" : "▾"}</span></button></div>{appearanceOpen && <div id="appearance-panel" className="appearance-popover"><section className="appearance-panel" aria-label="Table appearance and audio settings">
         <label>ROOM THEME
           <select value={theme} onChange={(e) => { setTheme(e.target.value); localStorage.setItem("project420-theme", e.target.value); }} aria-label="Choose room theme">
@@ -245,6 +247,16 @@ export default function App() {
         <label>TABLE FELT
           <select value={tableStyle} onChange={(e) => { setTableStyle(e.target.value); localStorage.setItem("project420-table", e.target.value); }} aria-label="Choose table felt">
             <option value="emerald">Emerald Green</option><option value="midnight">Midnight Blue</option><option value="burgundy">Burgundy Red</option><option value="ocean">Ocean Teal</option><option value="forest">Forest Green</option><option value="charcoal">Charcoal Black</option><option value="violet">Amethyst Violet</option><option value="gold">Royal Gold</option>
+          </select>
+        </label>
+        <label>TABLE SHAPE
+          <select value={tableShape} onChange={(e) => { setTableShape(e.target.value); localStorage.setItem("project420-shape", e.target.value); }} aria-label="Choose table shape">
+            <option value="oval">Classic Oval Poker Table</option><option value="round">Round Card Table</option><option value="rectangle">Grand Rectangular Table</option><option value="octagon">Octagon Tournament Table</option><option value="hexagon">Hexagon Club Table</option>
+          </select>
+        </label>
+        <label>TABLE DESIGN
+          <select value={tablePrint} onChange={(e) => { setTablePrint(e.target.value); localStorage.setItem("project420-print", e.target.value); }} aria-label="Choose table surface design">
+            <option value="classic">Classic Felt</option><option value="diamond">Diamond Casino Pattern</option><option value="artdeco">Art Deco Lines</option><option value="stripes">Racing Stripes</option><option value="royal">Royal Emblem</option>
           </select>
         </label>
         <label>BACKGROUND
@@ -280,7 +292,7 @@ export default function App() {
         </div>
         {!publicState.players.every((player) => player.ready) && <p className="readiness-hint">Waiting for {publicState.players.filter((player) => !player.ready).length} player(s) to get ready.</p>}
       </section>}
-      <section className="table-scene"><div className="table-felt"><div className="table-center"><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== socket?.id && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
+      <section className="table-scene"><div className="table-felt" data-shape={tableShape} data-print={tablePrint}><div className="table-center"><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== socket?.id && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
         <div className="seats">{displayPlayers.map((p, i) => <div className={`seat seat-${i}`} key={p.id}><div className="avatar">{p.username.slice(0,1).toUpperCase()}</div><b>{p.username}{p.isHost ? ' ★' : ''}</b><span>{p.cardCount} cards</span><div className="mini-hand" aria-label={`${p.cardCount} face-down cards`}>
           {p.handSlots.map((slot, index) => {
             const total = p.handSlots.length;
