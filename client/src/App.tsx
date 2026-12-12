@@ -68,10 +68,33 @@ function CardFace({ card, index }: { card: Card; index: number }) {
   </svg>;
 }
 
+let gameAudioContext: AudioContext | null = null;
+function playGameSound(kind: 'select' | 'card' | 'deal' | 'challenge' | 'turn' | 'toggle', volume: number): void {
+  try {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass || volume <= 0) return;
+    if (!gameAudioContext) gameAudioContext = new AudioContextClass();
+    if (gameAudioContext.state === 'suspended') void gameAudioContext.resume();
+    const patterns: Record<typeof kind, number[]> = { select:[520], card:[360,520], deal:[420,560,720], challenge:[620,440,300], turn:[660,820], toggle:[520,680] };
+    const ctx = gameAudioContext;
+    patterns[kind].forEach((frequency,index) => {
+      const start = ctx.currentTime + index * 0.085;
+      const oscillator = ctx.createOscillator(); const gain = ctx.createGain();
+      oscillator.type = kind === 'challenge' ? 'triangle' : 'sine'; oscillator.frequency.setValueAtTime(frequency,start);
+      gain.gain.setValueAtTime(0.0001,start); gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,volume*0.11),start+0.012); gain.gain.exponentialRampToValueAtTime(0.0001,start+0.13);
+      oscillator.connect(gain); gain.connect(ctx.destination); oscillator.start(start); oscillator.stop(start+0.15);
+    });
+  } catch { /* Audio is optional; gameplay must never depend on it. */ }
+}
 export default function App() {
   const [username, setUsername] = useState('Player');
   const [theme, setTheme] = useState(() => localStorage.getItem('project420-theme') || 'classic');
   const [tableStyle, setTableStyle] = useState(() => localStorage.getItem('project420-table') || 'emerald');
+  const [background, setBackground] = useState(() => localStorage.getItem('project420-background') || 'studio');
+  const [customBackground, setCustomBackground] = useState<string | null>(null);
+  const [audioEnabled, setAudioEnabled] = useState(false);
+  const [audioVolume, setAudioVolume] = useState(0.45);
+  const previousTurnId = useRef<string | null>(null);
   const [roomCode, setRoomCode] = useState('');
   const [publicState, setPublicState] = useState<PublicGameSnapshot | null>(null);
   const [privateState, setPrivateState] = useState<PrivateGameSnapshot | null>(null);
@@ -96,6 +119,7 @@ export default function App() {
         setOrderedHand(state.hand);
       });
       socket.on('game:challenge-result', (result) => {
+        if (audioEnabled) playGameSound('challenge', audioVolume);
         setMessage(result.truthful ? 'The claim was TRUE. Challenger collects the pile.' : 'BLUFF CAUGHT! The player who played collects the pile.');
         setActionAnimation({ kind: 'challenge-reveal', ...result });
         if (animationTimer.current) window.clearTimeout(animationTimer.current);
@@ -105,6 +129,7 @@ export default function App() {
         }, 1500);
       });
       socket.on('game:skip-result', (result) => {
+        if (audioEnabled) playGameSound('turn', audioVolume);
         const skipped = result.skippedPlayerName ?? 'A player';
         setMessage(`${skipped} skipped. The turn passes to the next player.`);
         setActionAnimation({ kind: 'skip', ...result, skippedName: skipped });
@@ -120,6 +145,12 @@ export default function App() {
     s.emit(event, payload, (ack: Ack) => {
       setBusy(false);
       if (!ack?.ok) { setMessage(ack?.error ?? 'Request failed'); return; }
+      if (audioEnabled) {
+        if (event === EVENTS.CARD_PLAY) playGameSound('card', audioVolume);
+        else if (event === EVENTS.ROOM_START) playGameSound('deal', audioVolume);
+        else if (event === EVENTS.CHALLENGE) playGameSound('challenge', audioVolume);
+        else if (event === EVENTS.SKIP_TURN) playGameSound('turn', audioVolume);
+      }
       if (ack.data?.room) {
         setPublicState(ack.data.room);
         setPrivateState(ack.data.private);
@@ -132,6 +163,7 @@ export default function App() {
   function createRoom() { request(EVENTS.ROOM_CREATE, { username, challengeSeconds: 10 }); }
   function joinRoom() { request(EVENTS.ROOM_JOIN, { username, roomCode: roomCode.toUpperCase() }); }
   function toggleCard(id: string) {
+    if (audioEnabled) playGameSound('select', audioVolume);
     const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
     setSelected(next);
     if (roomCode) connect().emit(EVENTS.HAND_SELECT, { roomCode, cardIds: next }, (ack: Ack) => {
@@ -173,6 +205,24 @@ export default function App() {
       setOrderedHand(privateState.hand);
     }
   }, [privateState, orderedHand.length]);
+  useEffect(() => {
+    const currentTurn = publicState?.currentPlayerId ?? null;
+    if (currentTurn && previousTurnId.current && currentTurn !== previousTurnId.current && currentTurn === socket?.id && audioEnabled) playGameSound('turn', audioVolume);
+    previousTurnId.current = currentTurn;
+  }, [publicState?.currentPlayerId, audioEnabled, audioVolume]);
+  useEffect(() => {
+    const backgrounds: Record<string,string> = {
+      studio: 'radial-gradient(ellipse at 50% 15%, #26372d 0%, #101713 62%)',
+      casino: 'linear-gradient(120deg, #071019dd, #11101bd9), url(https://images.unsplash.com/photo-1742666978255-007e0fcfc0c5?auto=format&fit=crop&w=2400&q=85)',
+      cards: 'linear-gradient(120deg, #071019d9, #101713d9), url(https://images.unsplash.com/photo-1780091891244-8e6d48ce53a4?auto=format&fit=crop&w=2400&q=85)',
+      velvet: 'radial-gradient(ellipse at 50% 20%, #492b43 0%, #17121d 68%)',
+      city: 'radial-gradient(ellipse at 80% 15%, #183e55 0%, #0b111d 65%)',
+      custom: 'linear-gradient(120deg, #071019b8, #101713b8), var(--custom-room-background)'
+    };
+    document.body.style.backgroundImage = backgrounds[background] ?? backgrounds.studio;
+    document.body.style.backgroundSize = 'cover'; document.body.style.backgroundPosition = 'center'; document.body.style.backgroundAttachment = 'fixed';
+    if (customBackground) document.body.style.setProperty('--custom-room-background', 'url("' + customBackground + '")');
+  }, [background, customBackground]);
   useEffect(() => () => { if (animationTimer.current) window.clearTimeout(animationTimer.current); }, []);
 
   return <main className="app-shell" data-theme={theme} data-table={tableStyle}>
@@ -192,17 +242,34 @@ export default function App() {
         </div>
         {!publicState.players.every((player) => player.ready) && <p className="readiness-hint">Waiting for {publicState.players.filter((player) => !player.ready).length} player(s) to get ready.</p>}
       </section>}
-      <section className="table-customizer" aria-label="Table appearance settings">
+      <section className="table-customizer" aria-label="Table appearance and audio settings">
         <label>ROOM THEME
-          <select value={theme} onChange={(e) => setTheme(e.target.value)} aria-label="Choose room theme">
+          <select value={theme} onChange={(e) => { setTheme(e.target.value); localStorage.setItem("project420-theme", e.target.value); }} aria-label="Choose room theme">
             <option value="classic">Classic Gold</option><option value="neon">Neon Night</option><option value="royal">Royal Lounge</option>
           </select>
         </label>
         <label>TABLE FELT
-          <select value={tableStyle} onChange={(e) => setTableStyle(e.target.value)} aria-label="Choose table felt">
-            <option value="emerald">Emerald Green</option><option value="midnight">Midnight Blue</option><option value="burgundy">Burgundy Red</option><option value="ocean">Ocean Teal</option>
+          <select value={tableStyle} onChange={(e) => { setTableStyle(e.target.value); localStorage.setItem("project420-table", e.target.value); }} aria-label="Choose table felt">
+            <option value="emerald">Emerald Green</option><option value="midnight">Midnight Blue</option><option value="burgundy">Burgundy Red</option><option value="ocean">Ocean Teal</option><option value="forest">Forest Green</option><option value="charcoal">Charcoal Black</option><option value="violet">Amethyst Violet</option><option value="gold">Royal Gold</option>
           </select>
         </label>
+        <label>BACKGROUND
+          <select value={background} onChange={(e) => { setBackground(e.target.value); localStorage.setItem("project420-background", e.target.value); setCustomBackground(null); }} aria-label="Choose background image">
+            <option value="studio">Dark Studio</option><option value="casino">Casino Interior</option><option value="cards">Cards & Chips</option><option value="velvet">Velvet Lounge</option><option value="city">Midnight City</option>
+          </select>
+        </label>
+        <label className="background-upload">CUSTOM PHOTO
+          <input type="file" accept="image/*" aria-label="Upload your own background image" onChange={(event) => {
+            const file = event.target.files?.[0]; if (!file) return;
+            if (!file.type.startsWith("image/")) { setMessage("Please choose an image file."); return; }
+            if (file.size > 5 * 1024 * 1024) { setMessage("Choose an image smaller than 5 MB."); return; }
+            const reader = new FileReader(); reader.onload = () => { setCustomBackground(String(reader.result)); setBackground("custom"); setMessage("Custom background applied on this device."); }; reader.readAsDataURL(file);
+          }}/>
+        </label>
+        <div className="audio-controls">
+          <button type="button" className={audioEnabled ? "audio-toggle is-on" : "audio-toggle"} aria-pressed={audioEnabled} onClick={() => { const enabled = !audioEnabled; setAudioEnabled(enabled); if (enabled) playGameSound("toggle", audioVolume); }}>{audioEnabled ? "♫ SOUND ON" : "♪ SOUND OFF"}</button>
+          <label className="volume-control">VOL <input type="range" min="0" max="1" step="0.05" value={audioVolume} onChange={(e) => setAudioVolume(Number(e.target.value))} aria-label="Game sound volume"/></label>
+        </div>
       </section>
       <section className="table-scene"><div className="table-felt"><div className="table-center"><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== socket?.id && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
         <div className="seats">{publicState.players.map((p, i) => <div className={`seat seat-${i}`} key={p.id}><div className="avatar">{p.username.slice(0,1).toUpperCase()}</div><b>{p.username}{p.isHost ? ' ★' : ''}</b><span>{p.cardCount} cards</span><div className="mini-hand" aria-label={`${p.cardCount} face-down cards`}>
