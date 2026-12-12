@@ -363,3 +363,36 @@
  .readiness-heading h2{font-size:16px}
  .readiness-actions button{font-size:8px;padding:10px 6px}
 }
+
+
+/* Theme palettes apply consistently to the whole room, not only the felt. */
+.app-shell{--ui-accent:#d0ad70;--ui-accent-strong:#e1c58f;--ui-panel:#1a251e;--ui-panel-border:#465b46;--ui-muted:#aeb6a8;--ui-glow:#d0ad7030}
+.app-shell[data-theme="classic"]{--ui-accent:#d0ad70;--ui-accent-strong:#ead09d;--ui-panel:#1a251e;--ui-panel-border:#66553a;--ui-muted:#c2c0ae;--ui-glow:#d0ad7030}
+.app-shell[data-theme="neon"]{--ui-accent:#55e5d0;--ui-accent-strong:#a1fff1;--ui-panel:#102523;--ui-panel-border:#287b78;--ui-muted:#a8d5ce;--ui-glow:#22d3ee35}
+.app-shell[data-theme="royal"]{--ui-accent:#c99aef;--ui-accent-strong:#edceff;--ui-panel:#241b30;--ui-panel-border:#795a91;--ui-muted:#c7b6d1;--ui-glow:#b58ae835}
+.app-shell .welcome-card,.app-shell .hand-panel,.app-shell .readiness-panel{background:var(--ui-panel);border-color:var(--ui-panel-border);box-shadow:0 16px 44px #0005,0 0 22px var(--ui-glow)}
+.app-shell .eyebrow,.app-shell .room-strip b,.app-shell .claim-label{color:var(--ui-accent-strong)}
+.app-shell .brand-mark{border-color:var(--ui-accent);color:var(--ui-accent-strong);box-shadow:0 0 16px var(--ui-glow)}
+.app-shell .primary,.app-shell .readiness-actions .ready-button{background:var(--ui-accent);color:#102019;border:1px solid var(--ui-accent-strong);box-shadow:0 3px 0 #0004}
+.app-shell .primary:hover,.app-shell .readiness-actions .ready-button:hover{filter:brightness(1.1)}
+.app-shell .play-controls select,.app-shell .table-customizer select{border-color:var(--ui-accent);background:var(--ui-panel);color:#f6f0e4}
+.app-shell .playing-card.selected{border:2px solid var(--ui-accent-strong);box-shadow:0 13px 20px #0009,0 0 14px var(--ui-glow)}
+.app-shell .card-slot:focus-within .playing-card{outline-color:var(--ui-accent)}
+.app-shell .hand-tools button,.app-shell .join-row button{border-color:var(--ui-accent);color:#f7f0e2}
+.app-shell[data-theme="neon"] .primary{background:linear-gradient(135deg,#65f0d8,#34c8c5);color:#062d2a}
+.app-shell[data-theme="royal"] .primary{background:linear-gradient(135deg,#e1b9ff,#b986df);color:#281632}
+.app-shell[data-theme="classic"] .primary{background:linear-gradient(135deg,#e5c58c,#bd9555);color:#241b10}
+.app-shell .table-center{filter:drop-shadow(0 0 13px var(--ui-glow))}
+.app-shell .table-felt{transition:background .35s ease,border-color .35s ease,box-shadow .35s ease}
+.app-shell[data-table="midnight"] .table-center{color:#e4f1ff}
+.app-shell[data-table="burgundy"] .table-center{color:#ffe8dc}
+.app-shell[data-table="ocean"] .table-center{color:#ddfff6}
+
+/* Selection feedback is public as a raised card back, while card faces stay private. */
+.seat .mini-hand i.opponent-card-selected{
+  bottom:19px;
+  z-index:120!important;
+  box-shadow:0 8px 15px #000b,0 0 0 2px #f2d99a,0 0 14px #f2d99a88;
+  filter:brightness(1.22);
+}
+.seat .mini-hand i{transition:transform .22s ease,bottom .22s ease,filter .22s ease,box-shadow .22s ease}
