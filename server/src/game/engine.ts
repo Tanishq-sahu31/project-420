@@ -61,6 +61,16 @@ export function playCards(room: GameRoom, playerId: string, cardIds: string[], c
   // thereby accept it. This is what allows normal turn progression.
   room.currentPlayerId = nextPlayer(room, playerId);
 }
+export type SkipTurnResult = { skippedPlayerId: string; skippedPlayerName: string; nextPlayerId: string };
+export function skipTurn(room: GameRoom, playerId: string): SkipTurnResult {
+  assertActiveTurn(room, playerId);
+  const player = requirePlayer(room, playerId);
+  const nextPlayerId = nextPlayer(room, playerId);
+  room.currentPlayerId = nextPlayerId;
+  // Skipping declines the current player's action, but leaves the latest
+  // face-down batch challengeable by the next player in turn order.
+  return { skippedPlayerId: player.id, skippedPlayerName: player.username, nextPlayerId };
+}
 export type ChallengeResult = { truthful: boolean; collectorId: string; nextPlayerId: string; collectedCount: number; pileCardCount: number };
 export function resolveChallenge(room: GameRoom, challengerId: string): ChallengeResult {
   if (room.status !== 'playing' || !room.latestBatch || room.challengeEndsAt === null) throw new Error('There is no challenge to resolve');
