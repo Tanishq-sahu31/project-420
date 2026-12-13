@@ -109,7 +109,6 @@ describe('consecutive skips and round choice', () => {
   it('resets the pass cycle when another player plays, then offers A the decision on the next full pass', () => {
     const room = threePlayerJRoom();
     const a = room.players[0];
-    const b = room.players[1];
     const c = room.players[2];
     playCards(room, 'A', a.hand.slice(0, 2).map((card) => card.id), 'J', 1000);
     skipTurn(room, 'B');
