@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDeck, secureShuffle } from '../game/deck.js';
-import { addPlayer, createPlayer, createRoom, playCards, privateSnapshot, publicSnapshot, resolveChallenge, setReady, skipTurn, startGame } from '../game/engine.js';
+import { addPlayer, createPlayer, createRoom, playCards, removePlayer, privateSnapshot, publicSnapshot, resolveChallenge, setReady, skipTurn, startGame } from '../game/engine.js';
 import type { GameRoom } from '../game/types.js';
 
 function startedRoom(): GameRoom {
@@ -78,36 +78,39 @@ describe('custom challenge rules', () => {
 });
 
 
+describe('round progression and winning', () => {
   it('rejects a claim that does not match the active round rank', () => {
-    const room = startedRoom();
-    const card = room.players[0].hand[0];
-    expect(() => playCards(room, 'A', [card.id], '2', 1000)).toThrow('This round requires A');
-  });
-  it('advances the round rank only after every player has taken a turn', () => {
-    const room = startedRoom();
-    for (const player of room.players) {
-      const card = player.hand[0];
-      playCards(room, player.id, [card.id], 'A', 1000 + room.roundPlayedPlayerIds.length * 1000);
-    }
-    expect(room.currentRank).toBe('2');
-    expect(room.roundPlayedPlayerIds).toEqual([]);
-  });
-  it('declares a last-card player the winner when the next player accepts instead of challenging', () => {
-    const room = startedRoom();
-    const winner = room.players[0];
-    const next = room.players[1];
-    winner.hand = [winner.hand[0]];
-    winner.handOrder = [winner.hand[0].id];
-    room.currentRank = 'A';
-    const finalCardId = winner.hand[0].id;
-    playCards(room, winner.id, [finalCardId], 'A', 1000);
-    expect(room.status).toBe('playing');
-    const nextCard = next.hand[0];
-    playCards(room, next.id, [nextCard.id], 'A', 2000);
-    expect(room.status).toBe('finished');
-    expect(room.winnerId).toBe(winner.id);
-    expect(next.hand.some((card) => card.id === nextCard.id)).toBe(true);
-  });
+      const room = startedRoom();
+      const card = room.players[0].hand[0];
+      expect(() => playCards(room, 'A', [card.id], '2', 1000)).toThrow('This round requires A');
+    });
+    it('advances the round rank only after every player has taken a turn', () => {
+      const room = startedRoom();
+      for (const player of room.players) {
+        const card = player.hand[0];
+        playCards(room, player.id, [card.id], 'A', 1000 + room.roundPlayedPlayerIds.length * 1000);
+      }
+      expect(room.currentRank).toBe('2');
+      expect(room.roundPlayedPlayerIds).toEqual([]);
+    });
+    it('declares a last-card player the winner when the next player accepts instead of challenging', () => {
+      const room = startedRoom();
+      const winner = room.players[0];
+      const next = room.players[1];
+      winner.hand = [winner.hand[0]];
+      winner.handOrder = [winner.hand[0].id];
+      room.currentRank = 'A';
+      const finalCardId = winner.hand[0].id;
+      playCards(room, winner.id, [finalCardId], 'A', 1000);
+      expect(room.status).toBe('playing');
+      const nextCard = next.hand[0];
+      playCards(room, next.id, [nextCard.id], 'A', 2000);
+      expect(room.status).toBe('finished');
+      expect(room.winnerId).toBe(winner.id);
+      expect(next.hand.some((card) => card.id === nextCard.id)).toBe(true);
+    });
+});
+
 
 describe('skip turn', () => {
   it('passes the turn to the next player without changing cards or clearing the pending claim', () => {
@@ -183,6 +186,19 @@ describe('pile collection updates the private hand', () => {
     expect(privateState.hand.some((card) =>
       card.id === playedCard.id && card.rank === playedCard.rank && card.suit === playedCard.suit
     )).toBe(true);
+  });
+});
+
+describe('host moderation', () => {
+  it('allows only the host to remove another player', () => {
+    const room = startedRoom();
+    expect(() => removePlayer(room, 'B', 'C')).toThrow('Only the host can remove players');
+    removePlayer(room, 'A', 'C');
+    expect(room.players.map((player) => player.id)).not.toContain('C');
+  });
+  it('does not allow the host to remove themselves', () => {
+    const room = startedRoom();
+    expect(() => removePlayer(room, 'A', 'A')).toThrow('The host cannot remove themselves');
   });
 });
 
