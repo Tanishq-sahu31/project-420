@@ -671,3 +671,13 @@
 
 .claim-rank-select{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid #c8b77f;border-radius:8px;background:#102019;color:#e8d7a7;font-size:10px;font-weight:800;letter-spacing:.12em}
 .claim-rank-select select{min-width:54px;padding:4px 6px;border:0;border-radius:5px;background:#1b3328;color:#fff;font-weight:800}
+
+/* Host kick: briefly reveal any cards that cannot be dealt evenly. */
+.kick-reveal-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:#050907d9;backdrop-filter:blur(7px);animation:kick-fade-in .18s ease-out}
+.kick-reveal-card{width:min(560px,94vw);padding:28px 24px;border:1px solid #d8bd7b;border-radius:16px;background:radial-gradient(circle at 50% 0%,#344a35,#101a14 72%);box-shadow:0 24px 90px #000c;text-align:center}
+.kick-reveal-card h2{margin:10px 0 22px;color:#f4dfae;font:700 clamp(18px,4vw,27px) 'Playfair Display'}
+.kick-reveal-cards{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;min-height:150px}
+.kick-reveal-playing-card{display:flex;flex-direction:column;align-items:center;justify-content:space-between;width:76px;height:112px;padding:10px;border:2px solid #c9bea9;border-radius:8px;background:#f7f1e4;color:#20251e;box-shadow:0 10px 25px #0008;font:800 22px 'Playfair Display'}
+.kick-reveal-playing-card span{font-size:30px}.kick-reveal-playing-card.red{color:#b33b32}
+.kick-reveal-card>small{display:block;margin-top:22px;color:#c6cdbd;font:10px 'DM Mono',monospace;letter-spacing:.1em}
+@keyframes kick-fade-in{from{opacity:0}to{opacity:1}}
