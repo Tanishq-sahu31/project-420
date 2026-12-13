@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { Reorder, motion } from 'framer-motion';
-import type { Card, PrivateGameSnapshot, PublicGameSnapshot, Rank } from '@project420/shared';
+import type { Card, PrivateGameSnapshot, PublicGameSnapshot } from '@project420/shared';
 import { EVENTS } from './events';
 
 const SERVER = import.meta.env.VITE_SERVER_URL ?? 'http://localhost:4000';
@@ -97,7 +97,8 @@ function VideoTile({ name, stream, local = false, muted = false, cameraEnabled =
     }
   }, [stream]);
   return <div className={`video-tile ${local ? 'is-local' : ''}`}>
-    {stream && cameraEnabled ? <video ref={videoRef} autoPlay playsInline muted={muted} /> : <div className="video-avatar">{name.slice(0,1).toUpperCase()}</div>}
+    {stream && <video ref={videoRef} className={!cameraEnabled ? 'audio-only-video' : ''} autoPlay playsInline muted={muted} />}
+    {(!stream || !cameraEnabled) && <div className="video-avatar">{name.slice(0,1).toUpperCase()}</div>}
     <div className="video-tile-meta"><span>{name}{local ? ' · YOU' : ''}</span><small>{status}</small></div>
   </div>;
 }
@@ -418,6 +419,8 @@ export default function App() {
     next.splice(to, 0, card);
     commitHandOrder(next);
   }
+  // Establish the socket on page load so a saved session can resume after a tab close/refresh.
+  useEffect(() => { connect(); }, []);
 
   const me = publicState?.players.find((p) => p.id === playerId);
   const currentPlayer = publicState?.players.find((p) => p.id === publicState.currentPlayerId);
