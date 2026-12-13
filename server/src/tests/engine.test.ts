@@ -152,6 +152,20 @@ describe('consecutive skips and round choice', () => {
     expect(room.latestBatch?.claimedRank).toBe('7');
   });
 
+  it('allows a fresh rank immediately after a bluff challenge clears the pile', () => {
+    const room = threePlayerJRoom();
+    const a = room.players[0];
+    const b = room.players[1];
+    playCards(room, 'A', [a.hand[0].id], 'J', 1000);
+    const result = resolveChallenge(room, 'B', 2000);
+    expect(result.truthful).toBe(true);
+    expect(room.discardPile).toHaveLength(0);
+    expect(room.currentPlayerId).toBe('A');
+    playCards(room, 'A', [a.hand[0].id], '7', 3000);
+    expect(room.currentRank).toBe('7');
+    expect(room.latestBatch?.claimedRank).toBe('7');
+  });
+
   it('rejects a different rank while the current pile is still active', () => {
     const room = threePlayerJRoom();
     const a = room.players[0];
