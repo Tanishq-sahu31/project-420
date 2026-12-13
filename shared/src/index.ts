@@ -17,6 +17,7 @@ export type PublicGameSnapshot = {
   status: 'lobby' | 'playing' | 'finished';
   players: PublicPlayer[];
   currentPlayerId: string | null;
+  currentRank: Rank;
   pileCount: number;
   latestClaim: { playerId: string; rank: Rank; count: number; createdAt: number } | null;
   challengeEndsAt: number | null;
