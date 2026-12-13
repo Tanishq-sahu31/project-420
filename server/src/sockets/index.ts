@@ -1,6 +1,6 @@
 import type { Server } from 'socket.io';
 import { z } from 'zod';
-import { createPlayer, createRoom, addPlayer, setReady, startGame, reorderHand, setSelectedCards, playCards, resolveChallenge, skipTurn, publicSnapshot, privateSnapshot } from '../game/engine.js';
+import { createPlayer, createRoom, addPlayer, setReady, startGame, reorderHand, setSelectedCards, playCards, resolveChallenge, skipTurn, removePlayer, passChallengeWindow, publicSnapshot, privateSnapshot } from '../game/engine.js';
 import type { GameRoom } from '../game/types.js';
 import { EVENTS } from './protocol.js';
 import { RANKS } from '@project420/shared';
@@ -8,6 +8,7 @@ import { RANKS } from '@project420/shared';
 const rooms = new Map<string, GameRoom>();
 // WebRTC media membership is separate from game membership: joining a room never opens a camera.
 const mediaPeers = new Map<string, Set<string>>();
+const playerSockets = new Map<string, string>();
 const createSchema = z.object({ username: z.string().trim().min(1).max(24), challengeSeconds: z.number().int().min(5).max(30).optional() });
 const joinSchema = z.object({ roomCode: z.string().trim().toUpperCase().length(6), username: z.string().trim().min(1).max(24) });
 const reorderSchema = z.object({ roomCode: z.string(), cardIds: z.array(z.string()).max(52) });
@@ -15,21 +16,64 @@ const playSchema = z.object({ roomCode: z.string(), cardIds: z.array(z.string())
 const roomSchema = z.object({ roomCode: z.string() });
 
 export function registerSocketHandlers(io: Server): void {
+  const challengeClock = setInterval(() => {
+    const now = Date.now();
+    for (const room of rooms.values()) {
+      if (room.status !== 'playing' || room.challengeEndsAt === null || now < room.challengeEndsAt) continue;
+      try { passChallengeWindow(room, now); broadcastRoom(io, room); } catch { /* stale challenge timer */ }
+    }
+  }, 250);
+  challengeClock.unref?.();
   io.on('connection', (socket) => {
     socket.on(EVENTS.ROOM_CREATE, (raw, ack) => safeAck(ack, () => {
       const input = createSchema.parse(raw);
-      const player = createPlayer(input.username, socket.id);
+      const player = createPlayer(input.username);
       let room: GameRoom;
       do { room = createRoom(player, undefined, input.challengeSeconds); } while (rooms.has(room.code));
-      rooms.set(room.code, room); socket.data.roomCode = room.code; socket.join(room.code);
-      return { room: publicSnapshot(room), private: privateSnapshot(room, player.id), sessionToken: player.sessionToken };
+      rooms.set(room.code, room); socket.data.roomCode = room.code; socket.data.playerId = player.id; playerSockets.set(player.id, socket.id); socket.join(room.code);
+      return { room: publicSnapshot(room), private: privateSnapshot(room, player.id), sessionToken: player.sessionToken, playerId: player.id };
     }));
     socket.on(EVENTS.ROOM_JOIN, (raw, ack) => safeAck(ack, () => {
       const input = joinSchema.parse(raw); const room = rooms.get(input.roomCode);
       if (!room) throw new Error('Room not found');
       const player = createPlayer(input.username, socket.id); addPlayer(room, player);
-      socket.data.roomCode = room.code; socket.join(room.code); broadcastRoom(io, room);
-      return { room: publicSnapshot(room), private: privateSnapshot(room, player.id), sessionToken: player.sessionToken };
+      socket.data.roomCode = room.code; socket.data.playerId = player.id; playerSockets.set(player.id, socket.id); socket.join(room.code); broadcastRoom(io, room);
+      return { room: publicSnapshot(room), private: privateSnapshot(room, player.id), sessionToken: player.sessionToken, playerId: player.id };
+    }));
+    socket.on(EVENTS.ROOM_RESUME, (raw, ack) => safeAck(ack, () => {
+      const input = z.object({ sessionToken: z.string().min(32) }).parse(raw);
+      for (const room of rooms.values()) {
+        const player = room.players.find((entry) => entry.sessionToken === input.sessionToken);
+        if (!player) continue;
+        const oldSocketId = playerSockets.get(player.id);
+        if (oldSocketId && oldSocketId !== socket.id) {
+          const oldSocket = io.sockets.sockets.get(oldSocketId);
+          oldSocket?.leave(room.code);
+          if (oldSocket) { oldSocket.data.roomCode = undefined; oldSocket.data.playerId = undefined; }
+        }
+        player.connected = true;
+        socket.data.roomCode = room.code;
+        socket.data.playerId = player.id;
+        playerSockets.set(player.id, socket.id);
+        socket.join(room.code);
+        broadcastRoom(io, room);
+        return { room: publicSnapshot(room), private: privateSnapshot(room, player.id), sessionToken: player.sessionToken, playerId: player.id };
+      }
+      throw new Error('Saved game session was not found. Ask the host for the room code and rejoin.');
+    }));
+    socket.on(EVENTS.ROOM_REMOVE_PLAYER, (raw, ack) => safeAck(ack, () => {
+      const input = z.object({ roomCode: z.string(), playerId: z.string().min(1) }).parse(raw);
+      const { room, playerId } = getRoomAndPlayer(socket);
+      if (input.roomCode !== room.code) throw new Error('Room mismatch');
+      removePlayer(room, playerId, input.playerId);
+      const removedSocketId = playerSockets.get(input.playerId);
+      const removedSocket = removedSocketId ? io.sockets.sockets.get(removedSocketId) : undefined;
+      removedSocket?.leave(room.code);
+      if (removedSocket) { removedSocket.data.roomCode = undefined; removedSocket.data.playerId = undefined; removedSocket.emit('room:removed', { roomCode: room.code, message: 'The host removed you from this room.' }); }
+      playerSockets.delete(input.playerId);
+      leaveMediaPeerBySocket(io, room.code, removedSocketId);
+      broadcastRoom(io, room);
+      return { ok: true };
     }));
     socket.on(EVENTS.ROOM_READY, (raw, ack) => safeAck(ack, () => {
       const { room, playerId } = getRoomAndPlayer(socket); const input = roomSchema.parse(raw);
@@ -105,7 +149,11 @@ export function registerSocketHandlers(io: Server): void {
     socket.on('disconnect', () => {
       const code = socket.data.roomCode as string | undefined; const room = code ? rooms.get(code) : undefined;
       leaveMediaRoom(io, socket);
-      if (room) { const player = room.players.find((p) => p.id === socket.id); if (player) player.connected = false; broadcastRoom(io, room); }
+      const playerId = socket.data.playerId as string | undefined;
+      if (playerId && playerSockets.get(playerId) === socket.id) {
+        playerSockets.delete(playerId);
+        if (room) { const player = room.players.find((p) => p.id === playerId); if (player) player.connected = false; broadcastRoom(io, room); }
+      }
     });
   });
 }
@@ -121,13 +169,21 @@ function leaveMediaRoom(io: Server, socket: any): void {
 function getRoomAndPlayer(socket: any): { room: GameRoom; playerId: string } {
   const code = socket.data.roomCode as string | undefined; const room = code ? rooms.get(code) : undefined;
   if (!room) throw new Error('You are not in a room');
-  const player = room.players.find((p) => p.id === socket.id);
+  const playerId = socket.data.playerId as string | undefined;
+  const player = room.players.find((p) => p.id === playerId);
   if (!player) throw new Error('Player session is not valid');
   return { room, playerId: player.id };
 }
 function broadcastRoom(io: Server, room: GameRoom): void {
   io.to(room.code).emit(EVENTS.ROOM_STATE, publicSnapshot(room));
-  for (const player of room.players) io.to(player.id).emit(EVENTS.PRIVATE_STATE, privateSnapshot(room, player.id));
+  for (const player of room.players) { const targetSocketId = playerSockets.get(player.id); if (targetSocketId) io.to(targetSocketId).emit(EVENTS.PRIVATE_STATE, privateSnapshot(room, player.id)); }
+}
+function leaveMediaPeerBySocket(io: Server, roomCode: string, socketId?: string): void {
+  if (!socketId) return;
+  const peers = mediaPeers.get(roomCode);
+  if (!peers?.delete(socketId)) return;
+  if (peers.size === 0) mediaPeers.delete(roomCode);
+  io.to(roomCode).emit('rtc:peer-left', { peerId: socketId });
 }
 function safeAck(ack: unknown, action: () => unknown): void {
   try { const result = action(); if (typeof ack === 'function') (ack as (value: unknown) => void)({ ok: true, data: result }); }
