@@ -77,6 +77,38 @@ describe('custom challenge rules', () => {
   });
 });
 
+
+  it('rejects a claim that does not match the active round rank', () => {
+    const room = startedRoom();
+    const card = room.players[0].hand[0];
+    expect(() => playCards(room, 'A', [card.id], '2', 1000)).toThrow('This round requires A');
+  });
+  it('advances the round rank only after every player has taken a turn', () => {
+    const room = startedRoom();
+    for (const player of room.players) {
+      const card = player.hand[0];
+      playCards(room, player.id, [card.id], 'A', 1000 + room.roundPlayedPlayerIds.length * 1000);
+    }
+    expect(room.currentRank).toBe('2');
+    expect(room.roundPlayedPlayerIds).toEqual([]);
+  });
+  it('declares a last-card player the winner when the next player accepts instead of challenging', () => {
+    const room = startedRoom();
+    const winner = room.players[0];
+    const next = room.players[1];
+    winner.hand = [winner.hand[0]];
+    winner.handOrder = [winner.hand[0].id];
+    room.currentRank = 'A';
+    const finalCardId = winner.hand[0].id;
+    playCards(room, winner.id, [finalCardId], 'A', 1000);
+    expect(room.status).toBe('playing');
+    const nextCard = next.hand[0];
+    playCards(room, next.id, [nextCard.id], 'A', 2000);
+    expect(room.status).toBe('finished');
+    expect(room.winnerId).toBe(winner.id);
+    expect(next.hand.some((card) => card.id === nextCard.id)).toBe(true);
+  });
+
 describe('skip turn', () => {
   it('passes the turn to the next player without changing cards or clearing the pending claim', () => {
     const room = startedRoom();
