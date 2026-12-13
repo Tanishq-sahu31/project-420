@@ -593,3 +593,40 @@
   .game-sidebar .video-controls{grid-template-columns:repeat(2,minmax(0,1fr));}
   .game-sidebar .video-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
+
+
+/* Table layout polish: keep the local player represented once and give every
+   opponent a compact fan that stays inside its own seat zone. */
+.app-shell{width:100%;max-width:1600px;box-sizing:border-box;overflow-x:clip}
+.game-layout{width:100%;grid-template-columns:minmax(0,1fr) minmax(220px,250px);gap:16px}
+.game-main{width:100%;max-width:100%;overflow:visible}
+.game-main .table-scene{width:100%;height:450px;min-width:0}
+.game-main .table-felt{width:min(800px,92%);height:340px}
+.game-sidebar{width:100%;max-width:250px}
+.seat .mini-hand{width:min(250px,26vw);height:76px}
+.seat .mini-hand i{width:37px;height:54px}
+.seat-1 .mini-hand,.seat-3 .mini-hand{width:min(185px,18vw);height:66px}
+.seat-1 .mini-hand i,.seat-3 .mini-hand i{width:30px;height:45px}
+.seat-0 .mini-hand.is-you-hand{display:none}
+.seat.is-you{min-width:100px}
+.seat.is-you>span{font-weight:700;color:#f0d49d}
+.game-sidebar .video-chat-panel{width:100%;max-width:100%;box-sizing:border-box}
+@media(max-width:1150px){
+  .game-layout{grid-template-columns:minmax(0,1fr) 220px;gap:12px}
+  .game-sidebar{max-width:220px}
+  .game-main .table-felt{width:min(720px,94%)}
+}
+@media(max-width:900px){
+  .game-layout{grid-template-columns:minmax(0,1fr)}
+  .game-sidebar{position:static;grid-row:2;max-width:none}
+  .game-main .table-scene{height:410px}
+  .game-main .table-felt{width:min(800px,96%);height:320px}
+}
+@media(max-width:600px){
+  .game-main .table-scene{height:350px}
+  .game-main .table-felt{height:255px;border-width:8px}
+  .seat .mini-hand{width:min(180px,30vw);height:58px}
+  .seat .mini-hand i{width:25px;height:38px}
+  .seat-1 .mini-hand,.seat-3 .mini-hand{width:min(130px,24vw);height:54px}
+  .seat-1 .mini-hand i,.seat-3 .mini-hand i{width:22px;height:34px}
+}
