@@ -320,6 +320,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [actionAnimation, setActionAnimation] = useState<any>(null);
+  const [kickReveal, setKickReveal] = useState<{ playerName: string; cards: Card[] } | null>(null);
   const orderedHandRef = useRef<Card[]>([]);
   const animationTimer = useRef<number | null>(null);
   const draggedCard = useRef(false);
@@ -360,6 +361,14 @@ export default function App() {
         setActionAnimation({ kind: 'skip', ...result, skippedName: skipped });
         if (animationTimer.current) window.clearTimeout(animationTimer.current);
         animationTimer.current = window.setTimeout(() => setActionAnimation(null), 1500);
+      });
+      socket.on('game:kick-reveal', (payload: { playerName: string; cards: Card[]; durationMs?: number }) => {
+        setKickReveal({ playerName: payload.playerName, cards: payload.cards });
+        window.setTimeout(() => setKickReveal(null), payload.durationMs ?? 2000);
+      });
+      socket.on('game:kick-reveal-ended', () => setKickReveal(null));
+      socket.on('game:player-kicked', (payload: { playerName: string; distributedCardCount: number }) => {
+        setMessage(`${payload.playerName} was kicked. ${payload.distributedCardCount} cards were redistributed among the remaining players.`);
       });
       socket.on('connect_error', () => setMessage('Cannot reach the game server. Start the server and try again.'));
     }
@@ -591,6 +600,7 @@ export default function App() {
       </aside>
       </div>
     </>}
+    {kickReveal && <div className="kick-reveal-overlay" role="status" aria-live="polite"><motion.div className="kick-reveal-card" initial={{ opacity: 0, scale: .7, y: 24 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: .85 }}><span className="eyebrow">KICKED PLAYER'S LEFTOVER CARDS</span><h2>{kickReveal.playerName} · BURNED CARDS</h2><div className="kick-reveal-cards">{kickReveal.cards.map((card, index) => <motion.div key={card.id} initial={{ rotate: (index - (kickReveal.cards.length - 1) / 2) * 8, y: 24 }} animate={{ rotate: (index - (kickReveal.cards.length - 1) / 2) * 5, y: 0 }} className={`kick-reveal-playing-card ${card.suit === 'hearts' || card.suit === 'diamonds' ? 'red' : ''}`}><b>{card.rank}</b><span>{SUIT_GLYPHS[card.suit]}</span></motion.div>)}</div><small>These cards are removed from the game.</small></motion.div></div>}
     <footer><span>PROJECT 420</span><span>PLAY THE PLAYER, NOT JUST THE CARDS.</span></footer>
   </main>;
 }
