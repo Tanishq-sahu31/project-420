@@ -37,6 +37,7 @@ describe('custom challenge rules', () => {
     const room = startedRoom(); const original = room.players[0];
     const card = original.hand[0];
     const falseClaim = card.rank === 'K' ? 'Q' : 'K';
+    room.currentRank = falseClaim;
     playCards(room, 'A', [card.id], falseClaim, 1000);
     const result = resolveChallenge(room, 'B');
     expect(result.truthful).toBe(false);
@@ -47,6 +48,7 @@ describe('custom challenge rules', () => {
   it('when claim is truthful, challenger collects and original player plays next', () => {
     const room = startedRoom(); const original = room.players[0];
     const card = original.hand[0];
+    room.currentRank = card.rank;
     playCards(room, 'A', [card.id], card.rank, 1000);
     const result = resolveChallenge(room, 'B');
     expect(result.truthful).toBe(true);
@@ -56,13 +58,14 @@ describe('custom challenge rules', () => {
   it('lets the next player continue playing instead of being forced to challenge', () => {
     const room = startedRoom();
     const firstCard = room.players[0].hand[0];
+    room.currentRank = 'K';
     playCards(room, 'A', [firstCard.id], 'K', 1000);
 
     expect(room.currentPlayerId).toBe('B');
     expect(room.challengeEndsAt).toBe(11000);
 
     const secondCard = room.players[1].hand[0];
-    expect(() => playCards(room, 'B', [secondCard.id], 'Q', 2000)).not.toThrow();
+    expect(() => playCards(room, 'B', [secondCard.id], 'K', 2000)).not.toThrow();
 
     // The second play becomes the latest challengeable batch; the pile keeps
     // both players' face-down cards.
@@ -82,6 +85,7 @@ describe('skip turn', () => {
     const third = room.players[2];
     const played = first.hand[0];
 
+    room.currentRank = played.rank;
     playCards(room, first.id, [played.id], played.rank, 1000);
     expect(room.currentPlayerId).toBe(second.id);
     const pileBefore = room.discardPile.map((card) => card.id);
@@ -115,6 +119,7 @@ describe('pile collection updates the private hand', () => {
 
     // A truthful claim means the challenger collects the pile.
     const claimedRank = originalCard.rank;
+    room.currentRank = claimedRank;
     playCards(room, original.id, [originalCard.id], claimedRank, 1000);
     const result = resolveChallenge(room, challenger.id);
 
@@ -137,6 +142,7 @@ describe('pile collection updates the private hand', () => {
     const beforeCount = bluffer.hand.length;
     const claimedRank = playedCard.rank === 'K' ? 'Q' : 'K';
 
+    room.currentRank = claimedRank;
     playCards(room, bluffer.id, [playedCard.id], claimedRank, 1000);
     resolveChallenge(room, challenger.id);
 
