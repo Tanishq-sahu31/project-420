@@ -396,7 +396,7 @@ export default function App() {
       if (!ack?.ok) setMessage(ack?.error ?? 'Could not sync selected cards.');
     });
   }
-  function play() { if (!roomCode || !selected.length || !publicState) return; request(EVENTS.CARD_PLAY, { roomCode, cardIds: selected, claimedRank: publicState.currentRank }); setSelected([]); }
+  function play() { if (!roomCode || !selected.length || !publicState) return; const claimedRank = publicState.pileCount === 0 ? newRoundRank : publicState.currentRank; request(EVENTS.CARD_PLAY, { roomCode, cardIds: selected, claimedRank }); setSelected([]); }
   function commitHandOrder(cards: Card[]) {
     orderedHandRef.current = cards;
     setOrderedHand(cards);
@@ -569,7 +569,7 @@ export default function App() {
           <div className="party-confetti" aria-hidden="true">{['🤣','😂','🃏','💀','🤣','😂'].map((emoji, index) => <motion.i key={index} initial={{ opacity: 0, y: 12, x: 0, rotate: 0 }} animate={{ opacity: [0, 1, 0], y: [-5, -48 - (index % 3) * 13], x: [(index - 2.5) * 13, (index - 2.5) * 34], rotate: [0, (index % 2 ? 1 : -1) * 35] }} transition={{ duration: 1.2, delay: .15 + index * .08 }}>{emoji}</motion.i>)}</div>
         </div>}</motion.div></div>}</section>
 
-      {privateState && publicState.status === 'playing' && <section className="hand-panel"><div className="hand-heading"><div><div className="eyebrow">YOUR HAND</div><h2>{orderedHand.length} cards <span>· drag cards to arrange them your way</span></h2><div className="hand-tip">Grab a card and move it left or right. Your opponents see the card backs rearrange.</div></div><div className="play-controls"><div className="round-rank-chip">CLAIM <b>{publicState.currentRank}</b></div><button className="primary" disabled={!selectedCount || !isMyTurn || busy || publicState.roundDecisionPending} onClick={play}>Play {selectedCount || ''} cards</button></div></div>
+      {privateState && publicState.status === 'playing' && <section className="hand-panel"><div className="hand-heading"><div><div className="eyebrow">YOUR HAND</div><h2>{orderedHand.length} cards <span>· drag cards to arrange them your way</span></h2><div className="hand-tip">Grab a card and move it left or right. Your opponents see the card backs rearrange.</div></div><div className="play-controls">{publicState.pileCount === 0 ? <label className="claim-rank-select">CLAIM <select value={newRoundRank} onChange={(event) => setNewRoundRank(event.target.value as Rank)} aria-label="Choose claimed rank">{RANKS.map((rank) => <option key={rank} value={rank}>{rank}</option>)}</select></label> : <div className="round-rank-chip">CLAIM <b>{publicState.currentRank}</b></div>}<button className="primary" disabled={!selectedCount || !isMyTurn || busy || publicState.roundDecisionPending} onClick={play}>Play {selectedCount || ''} cards</button></div></div>
         <Reorder.Group axis="x" values={orderedHand} onReorder={(next) => { orderedHandRef.current = next; setOrderedHand(next); }} className="hand-cards" as="div" style={{ '--hand-count': orderedHand.length } as CSSProperties}>
           {orderedHand.map((card, index) => {
             const midpoint = (orderedHand.length - 1) / 2;
