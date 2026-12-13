@@ -583,7 +583,7 @@ export default function App() {
         <div className="hand-tools"><span>{selectedCount ? `${selectedCount} selected` : 'No cards selected'} · {isMyTurn ? 'Your turn' : 'Waiting for your turn'}</span><div><button disabled={!orderedHand.length} onClick={() => moveCardBy(orderedHand[0]?.id, 1)}>Nudge first →</button><button disabled={!orderedHand.length} onClick={() => moveCardBy(orderedHand[orderedHand.length - 1]?.id, -1)}>← Nudge last</button></div></div>
         <p className="hint">Drag with your mouse or finger to reorder. Click cards to select them for a play. New cards are added to the end of your hand.</p>
       </section>}
-      {publicState.status === 'finished' && <div className="status-line">Winner: {publicState.winnerId}</div>}
+      {publicState.status === 'finished' && <div className="status-line winner-status">Winner: {publicState.players.find((player) => player.id === publicState.winnerId)?.username ?? 'Game finished'}</div>}
       </div>
       <aside className="game-sidebar" aria-label="Video chat sidebar">
         <VideoChat key={publicState.roomCode} roomCode={publicState.roomCode} players={publicState.players} clientSocket={socket} clientPlayerId={playerId} />
