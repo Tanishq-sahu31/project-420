@@ -20,6 +20,8 @@ export type GameRoom = {
   latestBatch: PlayedBatch | null;
   challengeEndsAt: number | null;
   challengeSeconds: number;
+  currentRank: Rank;
+  roundPlayedPlayerIds: string[];
   winnerId: string | null;
   turnDirection: 1 | -1;
   createdAt: number;
