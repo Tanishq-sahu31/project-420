@@ -48,8 +48,7 @@ export function registerSocketHandlers(io: Server): void {
         const oldSocketId = playerSockets.get(player.id);
         if (oldSocketId && oldSocketId !== socket.id) {
           const oldSocket = io.sockets.sockets.get(oldSocketId);
-          oldSocket?.leave(room.code);
-          if (oldSocket) { oldSocket.data.roomCode = undefined; oldSocket.data.playerId = undefined; }
+          if (oldSocket) { leaveMediaRoom(io, oldSocket); oldSocket.leave(room.code); oldSocket.data.roomCode = undefined; oldSocket.data.playerId = undefined; }
         }
         player.connected = true;
         socket.data.roomCode = room.code;
