@@ -484,14 +484,16 @@ export default function App() {
         {!publicState.players.every((player) => player.ready) && <p className="readiness-hint">Waiting for {publicState.players.filter((player) => !player.ready).length} player(s) to get ready.</p>}
       </section>}
       <section className="table-scene"><div className="table-felt" data-shape={tableShape} data-print={tablePrint}><div className="table-center"><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== socket?.id && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
-        <div className="seats">{displayPlayers.map((p, i) => <div className={`seat seat-${i}`} key={p.id}><div className="avatar">{p.username.slice(0,1).toUpperCase()}</div><b>{p.username}{p.isHost ? ' ★' : ''}</b><span>{p.cardCount} cards</span><div className="mini-hand" aria-label={`${p.cardCount} face-down cards`}>
+        <div className="seats">{displayPlayers.map((p, i) => <div className={`seat seat-${i} ${p.id === socket?.id ? 'is-you' : ''}`} key={p.id}><div className="avatar">{p.username.slice(0,1).toUpperCase()}</div><b>{p.username}{p.isHost ? ' ★' : ''}</b><span>{p.cardCount} cards</span><div className={`mini-hand ${p.id === socket?.id ? 'is-you-hand' : ''}`} aria-label={`${p.cardCount} face-down cards`}>
           {p.handSlots.map((slot, index) => {
             const total = p.handSlots.length;
             const midpoint = (total - 1) / 2;
             const spread = midpoint > 0 ? (index - midpoint) / midpoint : 0;
             // Use almost the full available fan width. A small fixed step
             // makes a 15-card hand look like only two or three cards.
-            const step = Math.min(18, 300 / Math.max(1, total - 1));
+            const sideSeat = i === 1 || i === 3;
+            const fanWidth = sideSeat ? 178 : 245;
+            const step = Math.min(sideSeat ? 10 : 14, fanWidth / Math.max(1, total - 1));
             const offsetX = (index - midpoint) * step;
             const angle = spread * Math.min(25, Math.max(9, total * 0.9));
             const drop = Math.pow(Math.abs(spread), 1.65) * Math.min(22, total * 0.85);
@@ -510,7 +512,7 @@ export default function App() {
               } as any}
             />;
           })}
-        </div><small>{p.id === publicState.currentPlayerId ? '● THEIR TURN' : p.connected ? 'CONNECTED' : 'DISCONNECTED'}</small></div>)}</div>
+        </div><small>{p.id === socket?.id ? (p.id === publicState.currentPlayerId ? '● YOUR TURN' : 'YOU') : p.id === publicState.currentPlayerId ? '● THEIR TURN' : p.connected ? 'CONNECTED' : 'DISCONNECTED'}</small></div>)}</div>
       </div>{actionAnimation && <div className={`action-animation ${actionAnimation.kind}`} key={`${actionAnimation.kind}-${actionAnimation.skippedPlayerId ?? actionAnimation.collectorId ?? ''}-${actionAnimation.pileCardCount ?? actionAnimation.pendingClaimPlayerId ?? ''}`}><motion.div className="action-animation-card" initial={{ opacity: 0, y: 18, scale: .88 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 240, damping: 20 }}>{actionAnimation.kind === 'skip' ? <><strong>TURN SKIPPED</strong><span>{actionAnimation.skippedName} passed the turn</span><b>→ NEXT PLAYER</b></> : actionAnimation.kind === 'challenge-reveal' ? <><strong>{actionAnimation.truthful ? 'CLAIM WAS TRUE' : 'BLUFF CAUGHT!'}</strong><span>Revealed cards</span><div className="revealed-cards">{(actionAnimation.revealedCards ?? []).map((card: Card) => <div className={`revealed-card ${card.suit === 'hearts' || card.suit === 'diamonds' ? 'red' : ''}`} key={card.id}><b>{card.rank}</b><span>{SUIT_GLYPHS[card.suit]}</span></div>)}</div></> : <div className="pile-party">
           <motion.div className="laughing-face" initial={{ scale: 0, rotate: -25 }} animate={{ scale: [0, 1.2, 1], rotate: [-25, 12, -8, 0], y: [12, -10, 0] }} transition={{ duration: .75, ease: 'easeOut' }}>😂</motion.div>
           <strong>{actionAnimation.collectorName ?? publicState.players.find((player) => player.id === actionAnimation.collectorId)?.username ?? 'PLAYER'} GOT THE WHOLE PILE!</strong>
