@@ -1,6 +1,6 @@
 import type { Server } from 'socket.io';
 import { z } from 'zod';
-import { createPlayer, createRoom, addPlayer, setReady, startGame, reorderHand, setSelectedCards, playCards, resolveChallenge, skipTurn, removePlayer, passChallengeWindow, publicSnapshot, privateSnapshot } from '../game/engine.js';
+import { createPlayer, createRoom, addPlayer, setReady, startGame, reorderHand, setSelectedCards, playCards, resolveChallenge, skipTurn, continueRound, startNewRound, removePlayer, passChallengeWindow, publicSnapshot, privateSnapshot } from '../game/engine.js';
 import type { GameRoom } from '../game/types.js';
 import { EVENTS } from './protocol.js';
 import { RANKS } from '@project420/shared';
@@ -107,6 +107,22 @@ export function registerSocketHandlers(io: Server): void {
       io.to(room.code).emit('game:skip-result', result);
       broadcastRoom(io, room);
       return result;
+    }));
+    socket.on(EVENTS.ROUND_CONTINUE, (raw, ack) => safeAck(ack, () => {
+      const input = roomSchema.parse(raw);
+      const { room, playerId } = getRoomAndPlayer(socket);
+      if (input.roomCode !== room.code) throw new Error('Room mismatch');
+      continueRound(room, playerId);
+      broadcastRoom(io, room);
+      return { ok: true };
+    }));
+    socket.on(EVENTS.ROUND_NEW, (raw, ack) => safeAck(ack, () => {
+      const input = z.object({ roomCode: z.string(), claimedRank: z.enum(RANKS) }).parse(raw);
+      const { room, playerId } = getRoomAndPlayer(socket);
+      if (input.roomCode !== room.code) throw new Error('Room mismatch');
+      startNewRound(room, playerId, input.claimedRank);
+      broadcastRoom(io, room);
+      return { ok: true };
     }));
     socket.on(EVENTS.CHALLENGE, (raw, ack) => safeAck(ack, () => {
       const input = roomSchema.parse(raw); const { room, playerId } = getRoomAndPlayer(socket);
