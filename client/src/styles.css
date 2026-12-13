@@ -655,3 +655,16 @@
 .seat-remove-player{pointer-events:auto;position:relative;z-index:8}
 
 .winner-status{margin:16px 0;padding:12px 16px;border:1px solid #d4b477;border-radius:8px;background:#d4b47718;color:#f1d99f;font:800 13px 'DM Mono',monospace;letter-spacing:.1em}
+
+
+/* Last player round decision: continue the active pile or clear it and lead a new round. */
+.round-decision-panel{display:flex;flex-direction:column;align-items:center;gap:9px;width:min(310px,calc(100% - 24px));padding:13px 15px;margin:4px 0;border:1px solid #d5bd7b;border-radius:12px;background:linear-gradient(145deg,#10261fef,#101b18f5);box-shadow:0 12px 28px #0007;color:#f5ecd7;text-align:center;z-index:5}
+.round-decision-panel>strong{font-size:10px;letter-spacing:.16em;color:#f0d28a}
+.round-decision-panel>span{font-size:12px;color:#d4d0c2}
+.round-decision-panel button,.round-decision-panel select{border:1px solid #bca66f;border-radius:7px;padding:9px 11px;font-size:10px;font-weight:800;letter-spacing:.06em}
+.continue-round-button{width:100%;background:#294b38;color:#f5ecd7}
+.new-round-controls{display:flex;align-items:center;gap:7px;width:100%}
+.new-round-controls label{display:flex;align-items:center;gap:5px;color:#d6c69b;font-size:9px;letter-spacing:.1em}
+.new-round-controls select{background:#101b18;color:#fff;width:58px}
+.new-round-button{flex:1;background:#d5b36d;color:#18221b}
+.round-decision-panel button:disabled{opacity:.55;cursor:wait}
