@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { Reorder, motion } from 'framer-motion';
 import type { Card, PrivateGameSnapshot, PublicGameSnapshot, Rank } from '@project420/shared';
@@ -6,6 +6,7 @@ import { EVENTS } from './events';
 
 const SERVER = import.meta.env.VITE_SERVER_URL ?? 'http://localhost:4000';
 let socket: Socket | null = null;
+const SESSION_TOKEN_KEY = 'project420-session-token';
 type Ack = { ok: boolean; data?: any; error?: string };
 const SUIT_GLYPHS = { hearts: '♥', diamonds: '♦', clubs: '♣', spades: '♠' } as const;
 
@@ -101,7 +102,7 @@ function VideoTile({ name, stream, local = false, muted = false, cameraEnabled =
   </div>;
 }
 
-function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; players: PublicGameSnapshot['players']; clientSocket: Socket | null }) {
+function VideoChat({ roomCode, players, clientSocket, clientPlayerId }: { roomCode: string; players: PublicGameSnapshot['players']; clientSocket: Socket | null; clientPlayerId: string | null }) {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
@@ -114,6 +115,9 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
   const [mediaError, setMediaError] = useState('');
   const peersRef = useRef(new Map<string, RTCPeerConnection>());
   const pendingIceRef = useRef(new Map<string, RTCIceCandidateInit[]>());
+  const peerPlayerIdsRef = useRef(new Map<string, string>());
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const dragOriginRef = useRef<{ pointerX: number; pointerY: number; x: number; y: number } | null>(null);
 
   function sendSignal(to: string, payload: { description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) {
     clientSocket?.emit('rtc:signal', { to, ...payload });
@@ -139,7 +143,7 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
     pc.onicecandidate = (event) => { if (event.candidate) sendSignal(peerId, { candidate: event.candidate.toJSON() }); };
     pc.ontrack = (event) => {
       const incoming = event.streams[0];
-      if (incoming) setRemoteStreams((current) => ({ ...current, [peerId]: incoming }));
+      if (incoming) { const playerId = peerPlayerIdsRef.current.get(peerId) ?? peerId; setRemoteStreams((current) => ({ ...current, [playerId]: incoming })); }
     };
     pc.onconnectionstatechange = () => setPeerStatus((current) => ({ ...current, [peerId]: pc.connectionState }));
     pc.oniceconnectionstatechange = () => {
@@ -147,7 +151,8 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
     };
     return pc;
   }
-  async function acceptSignal(message: { from: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) {
+  async function acceptSignal(message: { from: string; playerId?: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) {
+    if (message.playerId) peerPlayerIdsRef.current.set(message.from, message.playerId);
     const stream = localStreamRef.current;
     if (!stream) return;
     let pc = peersRef.current.get(message.from);
@@ -167,7 +172,7 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
       else pendingIceRef.current.set(message.from, [...(pendingIceRef.current.get(message.from) ?? []), message.candidate]);
     }
   }
-  async function joinVideo() {
+  async function joinVideo(includeVideo = true) {
     if (!clientSocket || mediaJoined) return;
     setMediaError('');
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -175,10 +180,10 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: includeVideo ? { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } : false, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       localStreamRef.current = stream;
       setLocalStream(stream);
-      setCameraEnabled(true);
+      setCameraEnabled(includeVideo);
       setMicrophoneEnabled(true);
       clientSocket.emit('rtc:join', { roomCode }, async (ack: Ack) => {
         if (!ack?.ok) {
@@ -189,8 +194,10 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
           return;
         }
         setMediaJoined(true);
-        const activePeers: string[] = ack.data?.peers ?? [];
-        for (const peerId of activePeers) {
+        const activePeers: Array<{ peerId: string; playerId: string }> = ack.data?.peers ?? [];
+        for (const peer of activePeers) {
+          const { peerId, playerId } = peer;
+          if (playerId) peerPlayerIdsRef.current.set(peerId, playerId);
           const pc = createPeer(peerId, stream);
           try {
             const offer = await pc.createOffer();
@@ -198,11 +205,11 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
             sendSignal(peerId, { description: pc.localDescription?.toJSON() });
           } catch { setPeerStatus((current) => ({ ...current, [peerId]: 'could not connect' })); }
         }
-        clientSocket.emit('rtc:media-state', { cameraEnabled: true, microphoneEnabled: true });
+        clientSocket.emit('rtc:media-state', { cameraEnabled: includeVideo, microphoneEnabled: true });
       });
     } catch (error) {
       const name = error instanceof DOMException ? error.name : '';
-      setMediaError(name === 'NotAllowedError' ? 'Camera/microphone permission was denied. Allow access in your browser settings.' : name === 'NotFoundError' ? 'No camera or microphone was found. You can still play without video.' : 'Could not start your camera and microphone. Check that another app is not using them.');
+      setMediaError(name === 'NotAllowedError' ? 'Camera/microphone permission was denied. Allow access in your browser settings.' : name === 'NotFoundError' ? 'A camera or microphone was not found. Try JOIN AUDIO ONLY if your camera is unavailable.' : 'Could not start your camera and microphone. Check that another app is not using them.');
     }
   }
   function leaveVideo() {
@@ -210,6 +217,7 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
     peersRef.current.forEach((pc) => pc.close());
     peersRef.current.clear();
     pendingIceRef.current.clear();
+    peerPlayerIdsRef.current.clear();
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
     localStreamRef.current = null;
     setLocalStream(null);
@@ -220,11 +228,18 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
     setCameraEnabled(true);
     setMicrophoneEnabled(true);
   }
-  function toggleCamera() {
+  async function toggleCamera() {
     const next = !cameraEnabled;
+    if (next && !localStreamRef.current?.getVideoTracks().length) {
+      try {
+        const videoOnly = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
+        const track = videoOnly.getVideoTracks()[0]; const stream = localStreamRef.current ?? new MediaStream();
+        stream.addTrack(track); localStreamRef.current = stream; setLocalStream(new MediaStream(stream.getTracks()));
+        for (const [peerId, pc] of peersRef.current) { pc.addTrack(track, stream); const offer = await pc.createOffer(); await pc.setLocalDescription(offer); sendSignal(peerId, { description: pc.localDescription?.toJSON() }); }
+      } catch { setMediaError('Could not enable the camera. Check browser camera permission.'); return; }
+    }
     localStreamRef.current?.getVideoTracks().forEach((track) => { track.enabled = next; });
-    setCameraEnabled(next);
-    clientSocket?.emit('rtc:media-state', { cameraEnabled: next, microphoneEnabled });
+    setCameraEnabled(next); clientSocket?.emit('rtc:media-state', { cameraEnabled: next, microphoneEnabled });
   }
   function toggleMicrophone() {
     const next = !microphoneEnabled;
@@ -234,12 +249,13 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
   }
   useEffect(() => {
     if (!clientSocket) return;
-    const onSignal = (message: { from: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) => { void acceptSignal(message); };
+    const onSignal = (message: { from: string; playerId?: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) => { void acceptSignal(message); };
     const onPeerLeft = ({ peerId }: { peerId: string }) => {
+      const playerId = peerPlayerIdsRef.current.get(peerId); peerPlayerIdsRef.current.delete(peerId);
       peersRef.current.get(peerId)?.close();
       peersRef.current.delete(peerId);
       pendingIceRef.current.delete(peerId);
-      setRemoteStreams((current) => { const next = { ...current }; delete next[peerId]; return next; });
+      setRemoteStreams((current) => { const next = { ...current }; if (playerId) delete next[playerId]; return next; });
       setPeerStatus((current) => { const next = { ...current }; delete next[peerId]; return next; });
       setPeerMedia((current) => { const next = { ...current }; delete next[peerId]; return next; });
     };
@@ -254,11 +270,14 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
       leaveVideo();
     };
   }, [clientSocket, roomCode]);
-  const remotePlayers = players.filter((player) => player.id !== clientSocket?.id && remoteStreams[player.id]);
-  const activeNames = players.filter((player) => player.id !== clientSocket?.id);
-  return <section className="video-chat-panel" aria-label="Live player video chat">
-    <div className="video-chat-heading"><div><span className="eyebrow">AT THE TABLE</span><h3>Live table chat <small>{mediaJoined ? '· CONNECTED' : '· CAMERA OFF'}</small></h3></div>
-      {!mediaJoined ? <button className="video-join-button" onClick={() => void joinVideo()}>📷 JOIN VIDEO</button> : <div className="video-controls">
+  const remotePlayers = players.filter((player) => player.id !== clientPlayerId && remoteStreams[player.id]);
+  const activeNames = players.filter((player) => player.id !== clientPlayerId);
+  function startPanelDrag(event: ReactPointerEvent<HTMLDivElement>) { event.currentTarget.setPointerCapture(event.pointerId); dragOriginRef.current = { pointerX: event.clientX, pointerY: event.clientY, x: dragOffset.x, y: dragOffset.y }; }
+  function movePanelDrag(event: ReactPointerEvent<HTMLDivElement>) { const origin = dragOriginRef.current; if (!origin) return; setDragOffset({ x: Math.max(-220, Math.min(220, origin.x + event.clientX - origin.pointerX)), y: Math.max(-180, Math.min(360, origin.y + event.clientY - origin.pointerY)) }); }
+  function stopPanelDrag() { dragOriginRef.current = null; }
+  return <section className="video-chat-panel" aria-label="Live player video chat" style={{ transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` }}>
+    <div className="video-chat-heading"><div className="video-drag-handle" onPointerDown={startPanelDrag} onPointerMove={movePanelDrag} onPointerUp={stopPanelDrag} onPointerCancel={stopPanelDrag} title="Drag to move webcam panel">⠿ DRAG PANEL</div><div><span className="eyebrow">AT THE TABLE</span><h3>Live table chat <small>{mediaJoined ? '· CONNECTED' : '· CAMERA / MIC OFF'}</small></h3></div>
+      {!mediaJoined ? <div className="video-join-options"><button className="video-join-button" onClick={() => void joinVideo(true)}>📷 JOIN VIDEO + MIC</button><button className="video-join-button audio-only" onClick={() => void joinVideo(false)}>🎤 JOIN AUDIO ONLY</button></div> : <div className="video-controls">
         <button className={cameraEnabled ? 'media-control active' : 'media-control'} onClick={toggleCamera} title="Toggle camera">{cameraEnabled ? '📷 CAMERA ON' : '🚫 CAMERA OFF'}</button>
         <button className={microphoneEnabled ? 'media-control active' : 'media-control'} onClick={toggleMicrophone} title="Toggle microphone">{microphoneEnabled ? '🎤 MIC ON' : '🔇 MIC MUTED'}</button>
         <button className={speakerEnabled ? 'media-control active' : 'media-control'} onClick={() => setSpeakerEnabled((value) => !value)} title="Toggle incoming audio">{speakerEnabled ? '🔊 SPEAKERS' : '🔈 MUTED'}</button>
@@ -267,11 +286,11 @@ function VideoChat({ roomCode, players, clientSocket }: { roomCode: string; play
     </div>
     {mediaError && <p className="video-chat-error" role="alert">{mediaError}</p>}
     {mediaJoined && <div className="video-tiles">
-      <VideoTile name={players.find((player) => player.id === clientSocket?.id)?.username ?? 'You'} stream={localStream} local muted cameraEnabled={cameraEnabled} status={microphoneEnabled ? 'MIC LIVE' : 'MIC MUTED'} />
-      {remotePlayers.map((player) => <VideoTile key={player.id} name={player.username} stream={remoteStreams[player.id]} muted={!speakerEnabled} cameraEnabled={peerMedia[player.id]?.cameraEnabled ?? true} status={`${peerStatus[player.id] ?? 'connecting'} · ${peerMedia[player.id]?.microphoneEnabled === false ? 'MIC MUTED' : 'MIC LIVE'}`} />)}
+      <VideoTile name={players.find((player) => player.id === clientPlayerId)?.username ?? 'You'} stream={localStream} local muted cameraEnabled={cameraEnabled} status={microphoneEnabled ? 'MIC LIVE' : 'MIC MUTED'} />
+      {remotePlayers.map((player) => { const peerId = [...peerPlayerIdsRef.current.entries()].find(([, id]) => id === player.id)?.[0]; return <VideoTile key={player.id} name={player.username} stream={remoteStreams[player.id]} muted={!speakerEnabled} cameraEnabled={peerMedia[peerId ?? '']?.cameraEnabled ?? true} status={`${peerStatus[peerId ?? ''] ?? 'connecting'} · ${peerMedia[peerId ?? '']?.microphoneEnabled === false ? 'MIC MUTED' : 'MIC LIVE'}`} />; })}
       {activeNames.filter((player) => !remoteStreams[player.id]).map((player) => <div className="video-waiting" key={player.id}><div className="video-avatar">{player.username.slice(0,1).toUpperCase()}</div><b>{player.username}</b><small>{player.connected ? 'CAMERA NOT JOINED' : 'OFFLINE'}</small></div>)}
     </div>}
-    {!mediaJoined && <p className="video-chat-hint">Camera and microphone stay OFF until you choose JOIN VIDEO. You can still play normally.</p>}
+    {!mediaJoined && <p className="video-chat-hint">Choose video + mic, or join audio-only if you want to talk without turning on your camera.</p>}
   </section>;
 }
 
@@ -295,18 +314,28 @@ export default function App() {
   const [orderedHand, setOrderedHand] = useState<Card[]>([]);
   const [message, setMessage] = useState('Create a room or join friends with a room code.');
   const [selected, setSelected] = useState<string[]>([]);
-  const [claim, setClaim] = useState<Rank>('A');
+  const [playerId, setPlayerId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [actionAnimation, setActionAnimation] = useState<any>(null);
   const orderedHandRef = useRef<Card[]>([]);
   const animationTimer = useRef<number | null>(null);
   const draggedCard = useRef(false);
+  const previousWinnerId = useRef<string | null>(null);
 
   function connect() {
     if (!socket) {
       socket = io(SERVER);
       socket.on(EVENTS.ROOM_STATE, (state: PublicGameSnapshot) => setPublicState(state));
+      socket.on('connect', () => {
+        const token = localStorage.getItem(SESSION_TOKEN_KEY); if (!token || !socket) return;
+        socket.emit(EVENTS.ROOM_RESUME, { sessionToken: token }, (ack: Ack) => {
+          if (!ack?.ok || !ack.data?.room) { localStorage.removeItem(SESSION_TOKEN_KEY); setMessage(ack?.error ?? 'Your saved game session expired. Ask the host for a new room code.'); return; }
+          setPlayerId(ack.data.playerId); setPublicState(ack.data.room); setPrivateState(ack.data.private); setOrderedHand(ack.data.private?.hand ?? []); setRoomCode(ack.data.room.roomCode);
+          setUsername(ack.data.room.players.find((p: any) => p.id === ack.data.playerId)?.username ?? 'Player'); setMessage('Reconnected! Your seat and cards have been restored.');
+        });
+      });
+      socket.on('room:removed', (payload: { message?: string }) => { localStorage.removeItem(SESSION_TOKEN_KEY); setPlayerId(null); setPublicState(null); setPrivateState(null); setOrderedHand([]); setRoomCode(''); setMessage(payload.message ?? 'The host removed you from this room.'); });
       socket.on(EVENTS.PRIVATE_STATE, (state: PrivateGameSnapshot) => {
         setPrivateState(state);
         orderedHandRef.current = state.hand;
@@ -345,6 +374,8 @@ export default function App() {
 
       }
       if (ack.data?.room) {
+        if (ack.data.sessionToken) localStorage.setItem(SESSION_TOKEN_KEY, ack.data.sessionToken);
+        if (ack.data.playerId) setPlayerId(ack.data.playerId);
         setPublicState(ack.data.room);
         setPrivateState(ack.data.private);
         if (ack.data.private?.hand) setOrderedHand(ack.data.private.hand);
@@ -363,7 +394,7 @@ export default function App() {
       if (!ack?.ok) setMessage(ack?.error ?? 'Could not sync selected cards.');
     });
   }
-  function play() { if (!roomCode || !selected.length) return; request(EVENTS.CARD_PLAY, { roomCode, cardIds: selected, claimedRank: claim }); setSelected([]); }
+  function play() { if (!roomCode || !selected.length || !publicState) return; request(EVENTS.CARD_PLAY, { roomCode, cardIds: selected, claimedRank: publicState.currentRank }); setSelected([]); }
   function commitHandOrder(cards: Card[]) {
     orderedHandRef.current = cards;
     setOrderedHand(cards);
@@ -388,16 +419,17 @@ export default function App() {
     commitHandOrder(next);
   }
 
-  const me = publicState?.players.find((p) => p.id === socket?.id);
+  const me = publicState?.players.find((p) => p.id === playerId);
+  const currentPlayer = publicState?.players.find((p) => p.id === publicState.currentPlayerId);
   // Rotate the visual seating order for each client so the local player always occupies the bottom seat.
   const displayPlayers = useMemo(() => {
     if (!publicState) return [];
     const players = publicState.players;
-    const myIndex = players.findIndex((player) => player.id === socket?.id);
+    const myIndex = players.findIndex((player) => player.id === playerId);
     if (myIndex <= 0) return players;
     return [...players.slice(myIndex), ...players.slice(0, myIndex)];
-  }, [publicState?.players, socket?.id]);
-  const isMyTurn = publicState?.currentPlayerId === socket?.id;
+  }, [publicState?.players, playerId]);
+  const isMyTurn = publicState?.currentPlayerId === playerId;
   const selectedCount = selected.length;
   const handIds = useMemo(() => new Set(orderedHand.map((card) => card.id)), [orderedHand]);
   useEffect(() => {
@@ -407,8 +439,18 @@ export default function App() {
     }
   }, [privateState, orderedHand.length]);
   useEffect(() => {
+    const winnerId = publicState?.winnerId ?? null;
+    if (winnerId && winnerId !== previousWinnerId.current) {
+      previousWinnerId.current = winnerId;
+      if (animationTimer.current) window.clearTimeout(animationTimer.current);
+      const winnerName = publicState?.players.find((player) => player.id === winnerId)?.username ?? 'A player';
+      setActionAnimation({ kind: 'win', winnerName });
+      animationTimer.current = window.setTimeout(() => setActionAnimation(null), 6500);
+    }
+  }, [publicState?.winnerId, publicState?.players]);
+  useEffect(() => {
     const currentTurn = publicState?.currentPlayerId ?? null;
-    if (currentTurn && previousTurnId.current && currentTurn !== previousTurnId.current && currentTurn === socket?.id && audioEnabled) playGameSound('turn', audioVolume);
+    if (currentTurn && previousTurnId.current && currentTurn !== previousTurnId.current && currentTurn === playerId && audioEnabled) playGameSound('turn', audioVolume);
     previousTurnId.current = currentTurn;
   }, [publicState?.currentPlayerId, audioEnabled, audioVolume]);
   useEffect(() => {
@@ -468,13 +510,14 @@ export default function App() {
       </section></div>}</header>
     {!publicState ? <section className="welcome-card"><div className="eyebrow">THE CLASSIC GAME OF TRUST & DECEPTION</div><h1>One table.<br/><em>Zero honest friends.</em></h1><p className="intro">Pull up a chair, keep your cards close, and decide who’s telling the truth.</p><label>Your name<input value={username} maxLength={24} onChange={(e) => setUsername(e.target.value)} placeholder="Enter a nickname"/></label><div className="actions"><button className="primary" disabled={busy || !username.trim()} onClick={createRoom}>Create a room</button><div className="join-row"><input value={roomCode} onChange={(e) => setRoomCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ROOM CODE"/><button disabled={busy || !username.trim() || roomCode.length !== 6} onClick={joinRoom}>Join friends</button></div></div><div className="status-line">{message}</div></section> : <>
       <div className="room-strip"><span>ROOM <b>{publicState.roomCode}</b></span><span>{publicState.players.length}/6 PLAYERS</span><span>{publicState.status.toUpperCase()}</span></div>
+      {publicState.status === 'playing' && <div className={isMyTurn ? 'turn-banner is-mine' : 'turn-banner'}><span className="turn-pulse"/><strong>{isMyTurn ? 'YOUR TURN' : `${currentPlayer?.username ?? 'Player'}’S TURN`}</strong><span>{isMyTurn ? 'Play cards or call the bluff.' : 'Waiting for the active player.'}</span><b>ROUND RANK: {publicState.currentRank}</b></div>}
       <div className="game-layout">
       <div className="game-main">
       {publicState.status === 'lobby' && <section className="readiness-panel" aria-label="Player readiness">
         <div className="readiness-heading"><div><span className="eyebrow">LOBBY CHECKLIST</span><h2>Players & readiness</h2></div><span className="ready-total">{publicState.players.filter((player) => player.ready).length}/{publicState.players.length} READY</span></div>
         <ul className="readiness-list">{publicState.players.map((player) => <li key={player.id} className={player.ready ? 'is-ready' : 'not-ready'}>
           <span className="readiness-check" aria-label={player.ready ? 'Ready' : 'Not ready'}>{player.ready ? '✓' : '○'}</span>
-          <span className="readiness-name">{player.username}{player.isHost ? <small>HOST</small> : null}{player.id === socket?.id ? <small>YOU</small> : null}</span>
+          <span className="readiness-name">{player.username}{player.isHost ? <small>HOST</small> : null}{player.id === playerId ? <small>YOU</small> : null}</span>{me?.isHost && player.id !== playerId && <button className="remove-player-button" onClick={() => request(EVENTS.ROOM_REMOVE_PLAYER, { roomCode, playerId: player.id })}>REMOVE</button>}
           <span className="readiness-status">{player.ready ? 'READY' : 'NOT READY'}</span>
         </li>)}</ul>
         <div className="readiness-actions">
@@ -483,8 +526,8 @@ export default function App() {
         </div>
         {!publicState.players.every((player) => player.ready) && <p className="readiness-hint">Waiting for {publicState.players.filter((player) => !player.ready).length} player(s) to get ready.</p>}
       </section>}
-      <section className="table-scene"><div className="table-felt" data-shape={tableShape} data-print={tablePrint}><div className="table-center"><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== socket?.id && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
-        <div className="seats">{displayPlayers.map((p, i) => <div className={`seat seat-${i} ${p.id === socket?.id ? 'is-you' : ''}`} key={p.id}><div className="avatar">{p.username.slice(0,1).toUpperCase()}</div><b>{p.username}{p.isHost ? ' ★' : ''}</b><span>{p.cardCount} cards</span><div className={`mini-hand ${p.id === socket?.id ? 'is-you-hand' : ''}`} aria-label={`${p.cardCount} face-down cards`}>
+      <section className="table-scene"><div className="table-felt" data-shape={tableShape} data-print={tablePrint}><div className="table-center"><div className="round-rank-indicator">ROUND <b>{publicState.currentRank}</b></div><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== playerId && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
+        <div className="seats">{displayPlayers.map((p, i) => <div className={`seat seat-${i} ${p.id === playerId ? 'is-you' : ''}`} key={p.id}><div className="avatar">{p.username.slice(0,1).toUpperCase()}</div><b>{p.username}{p.isHost ? ' ★' : ''}</b>{me?.isHost && p.id !== playerId && <button className="seat-remove-player" onClick={() => request(EVENTS.ROOM_REMOVE_PLAYER, { roomCode, playerId: p.id })}>REMOVE</button>}<span>{p.cardCount} cards</span><div className={`mini-hand ${p.id === playerId ? 'is-you-hand' : ''}`} aria-label={`${p.cardCount} face-down cards`}>
           {p.handSlots.map((slot, index) => {
             const total = p.handSlots.length;
             const midpoint = (total - 1) / 2;
@@ -512,8 +555,8 @@ export default function App() {
               } as any}
             />;
           })}
-        </div><small>{p.id === socket?.id ? (p.id === publicState.currentPlayerId ? '● YOUR TURN' : 'YOU') : p.id === publicState.currentPlayerId ? '● THEIR TURN' : p.connected ? 'CONNECTED' : 'DISCONNECTED'}</small></div>)}</div>
-      </div>{actionAnimation && <div className={`action-animation ${actionAnimation.kind}`} key={`${actionAnimation.kind}-${actionAnimation.skippedPlayerId ?? actionAnimation.collectorId ?? ''}-${actionAnimation.pileCardCount ?? actionAnimation.pendingClaimPlayerId ?? ''}`}><motion.div className="action-animation-card" initial={{ opacity: 0, y: 18, scale: .88 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 240, damping: 20 }}>{actionAnimation.kind === 'skip' ? <><strong>TURN SKIPPED</strong><span>{actionAnimation.skippedName} passed the turn</span><b>→ NEXT PLAYER</b></> : actionAnimation.kind === 'challenge-reveal' ? <><strong>{actionAnimation.truthful ? 'CLAIM WAS TRUE' : 'BLUFF CAUGHT!'}</strong><span>Revealed cards</span><div className="revealed-cards">{(actionAnimation.revealedCards ?? []).map((card: Card) => <div className={`revealed-card ${card.suit === 'hearts' || card.suit === 'diamonds' ? 'red' : ''}`} key={card.id}><b>{card.rank}</b><span>{SUIT_GLYPHS[card.suit]}</span></div>)}</div></> : <div className="pile-party">
+        </div><small>{p.id === playerId ? (p.id === publicState.currentPlayerId ? '● YOUR TURN' : 'YOU') : p.id === publicState.currentPlayerId ? '● THEIR TURN' : p.connected ? 'CONNECTED' : 'DISCONNECTED'}</small></div>)}</div>
+      </div>{actionAnimation && <div className={`action-animation ${actionAnimation.kind}`} key={`${actionAnimation.kind}-${actionAnimation.skippedPlayerId ?? actionAnimation.collectorId ?? ''}-${actionAnimation.pileCardCount ?? actionAnimation.pendingClaimPlayerId ?? ''}`}><motion.div className="action-animation-card" initial={{ opacity: 0, y: 18, scale: .88 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 240, damping: 20 }}>{actionAnimation.kind === 'win' ? <div className="winner-celebration"><div className="winner-crown">♛</div><strong>{actionAnimation.winnerName} WINS!</strong><span>ZERO CARDS. PERFECT BLUFF.</span><div className="winner-confetti">{['🎉','🃏','✨','🏆','🎊','⭐','🎉','🃏','✨','🏆'].map((emoji, index) => <motion.i key={index} initial={{ opacity: 0, y: 30, x: 0, rotate: 0 }} animate={{ opacity: [0,1,0], y: [-10,-110-(index%3)*30], x: [(index-4.5)*8,(index-4.5)*32], rotate: [0,(index%2?1:-1)*75] }} transition={{ duration: 2.1, delay: index*.09 }}>{emoji}</motion.i>)}</div><small>THE TABLE HAS A NEW LEGEND</small></div> : actionAnimation.kind === 'skip' ? <><strong>TURN SKIPPED</strong><span>{actionAnimation.skippedName} passed the turn</span><b>→ NEXT PLAYER</b></> : actionAnimation.kind === 'challenge-reveal' ? <><strong>{actionAnimation.truthful ? 'CLAIM WAS TRUE' : 'BLUFF CAUGHT!'}</strong><span>Revealed cards</span><div className="revealed-cards">{(actionAnimation.revealedCards ?? []).map((card: Card) => <div className={`revealed-card ${card.suit === 'hearts' || card.suit === 'diamonds' ? 'red' : ''}`} key={card.id}><b>{card.rank}</b><span>{SUIT_GLYPHS[card.suit]}</span></div>)}</div></> : <div className="pile-party">
           <motion.div className="laughing-face" initial={{ scale: 0, rotate: -25 }} animate={{ scale: [0, 1.2, 1], rotate: [-25, 12, -8, 0], y: [12, -10, 0] }} transition={{ duration: .75, ease: 'easeOut' }}>😂</motion.div>
           <strong>{actionAnimation.collectorName ?? publicState.players.find((player) => player.id === actionAnimation.collectorId)?.username ?? 'PLAYER'} GOT THE WHOLE PILE!</strong>
           <span>{actionAnimation.pileCardCount} cards! Ouch… someone's hand just got HUGE.</span>
@@ -522,7 +565,7 @@ export default function App() {
           <div className="party-confetti" aria-hidden="true">{['🤣','😂','🃏','💀','🤣','😂'].map((emoji, index) => <motion.i key={index} initial={{ opacity: 0, y: 12, x: 0, rotate: 0 }} animate={{ opacity: [0, 1, 0], y: [-5, -48 - (index % 3) * 13], x: [(index - 2.5) * 13, (index - 2.5) * 34], rotate: [0, (index % 2 ? 1 : -1) * 35] }} transition={{ duration: 1.2, delay: .15 + index * .08 }}>{emoji}</motion.i>)}</div>
         </div>}</motion.div></div>}</section>
 
-      {privateState && publicState.status === 'playing' && <section className="hand-panel"><div className="hand-heading"><div><div className="eyebrow">YOUR HAND</div><h2>{orderedHand.length} cards <span>· drag cards to arrange them your way</span></h2><div className="hand-tip">Grab a card and move it left or right. Your opponents see the card backs rearrange.</div></div><div className="play-controls"><select value={claim} onChange={(e) => setClaim(e.target.value as Rank)} aria-label="Claimed rank">{['A','2','3','4','5','6','7','8','9','10','J','Q','K'].map(r => <option key={r} value={r}>{r}</option>)}</select><button className="primary" disabled={!selectedCount || !isMyTurn || busy} onClick={play}>Play {selectedCount || ''} cards</button></div></div>
+      {privateState && publicState.status === 'playing' && <section className="hand-panel"><div className="hand-heading"><div><div className="eyebrow">YOUR HAND</div><h2>{orderedHand.length} cards <span>· drag cards to arrange them your way</span></h2><div className="hand-tip">Grab a card and move it left or right. Your opponents see the card backs rearrange.</div></div><div className="play-controls"><div className="round-rank-chip">CLAIM <b>{publicState.currentRank}</b></div><button className="primary" disabled={!selectedCount || !isMyTurn || busy} onClick={play}>Play {selectedCount || ''} cards</button></div></div>
         <Reorder.Group axis="x" values={orderedHand} onReorder={(next) => { orderedHandRef.current = next; setOrderedHand(next); }} className="hand-cards" as="div" style={{ '--hand-count': orderedHand.length } as CSSProperties}>
           {orderedHand.map((card, index) => {
             const midpoint = (orderedHand.length - 1) / 2;
@@ -540,7 +583,7 @@ export default function App() {
       {publicState.status === 'finished' && <div className="status-line">Winner: {publicState.winnerId}</div>}
       </div>
       <aside className="game-sidebar" aria-label="Video chat sidebar">
-        <VideoChat key={publicState.roomCode} roomCode={publicState.roomCode} players={publicState.players} clientSocket={socket} />
+        <VideoChat key={publicState.roomCode} roomCode={publicState.roomCode} players={publicState.players} clientSocket={socket} clientPlayerId={playerId} />
       </aside>
       </div>
     </>}
