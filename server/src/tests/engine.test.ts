@@ -55,6 +55,20 @@ describe('custom challenge rules', () => {
     expect(result.collectorId).toBe('B');
     expect(result.nextPlayerId).toBe('A');
   });
+  it('allows any other player, not only the next player, to challenge', () => {
+    const room = startedRoom();
+    const original = room.players[0];
+    const card = original.hand[0];
+    const falseClaim = card.rank === 'K' ? 'Q' : 'K';
+    room.currentRank = falseClaim;
+    playCards(room, 'A', [card.id], falseClaim, 1000);
+
+    expect(room.currentPlayerId).toBe('B');
+    const result = resolveChallenge(room, 'D', 2000);
+    expect(result.truthful).toBe(false);
+    expect(result.collectorId).toBe('A');
+    expect(result.nextPlayerId).toBe('D');
+  });
   it('lets the next player continue playing instead of being forced to challenge', () => {
     const room = startedRoom();
     const firstCard = room.players[0].hand[0];
