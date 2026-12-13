@@ -36,7 +36,7 @@ export function registerSocketHandlers(io: Server): void {
     socket.on(EVENTS.ROOM_JOIN, (raw, ack) => safeAck(ack, () => {
       const input = joinSchema.parse(raw); const room = rooms.get(input.roomCode);
       if (!room) throw new Error('Room not found');
-      const player = createPlayer(input.username, socket.id); addPlayer(room, player);
+      const player = createPlayer(input.username); addPlayer(room, player);
       socket.data.roomCode = room.code; socket.data.playerId = player.id; playerSockets.set(player.id, socket.id); socket.join(room.code); broadcastRoom(io, room);
       return { room: publicSnapshot(room), private: privateSnapshot(room, player.id), sessionToken: player.sessionToken, playerId: player.id };
     }));
@@ -171,7 +171,7 @@ function getRoomAndPlayer(socket: any): { room: GameRoom; playerId: string } {
   if (!room) throw new Error('You are not in a room');
   const playerId = socket.data.playerId as string | undefined;
   const player = room.players.find((p) => p.id === playerId);
-  if (!player) throw new Error('Player session is not valid');
+  if (!player || playerSockets.get(player.id) !== socket.id) throw new Error('Player session is not valid');
   return { room, playerId: player.id };
 }
 function broadcastRoom(io: Server, room: GameRoom): void {
