@@ -155,7 +155,6 @@ describe('consecutive skips and round choice', () => {
   it('allows a fresh rank immediately after a bluff challenge clears the pile', () => {
     const room = threePlayerJRoom();
     const a = room.players[0];
-    const b = room.players[1];
     playCards(room, 'A', [a.hand[0].id], 'J', 1000);
     const result = resolveChallenge(room, 'B', 2000);
     expect(result.truthful).toBe(true);
