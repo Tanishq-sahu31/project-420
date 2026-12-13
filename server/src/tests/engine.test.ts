@@ -267,7 +267,7 @@ describe('pile collection updates the private hand', () => {
 });
 
 describe('host kick redistribution', () => {
-  it('shares a kicked player's hand evenly in turn order and burns only the remainder', () => {
+  it("shares a kicked player's hand evenly in turn order and burns only the remainder", () => {
     const room = startedRoom();
     const kicked = room.players[1];
     const kickedCards = [...kicked.hand];
