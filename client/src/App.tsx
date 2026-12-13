@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { Reorder, motion } from 'framer-motion';
-import type { Card, PrivateGameSnapshot, PublicGameSnapshot } from '@project420/shared';
+import { RANKS, type Card, type PrivateGameSnapshot, type PublicGameSnapshot, type Rank } from '@project420/shared';
 import { EVENTS } from './events';
 
 const SERVER = import.meta.env.VITE_SERVER_URL ?? 'http://localhost:4000';
@@ -315,6 +315,7 @@ export default function App() {
   const [orderedHand, setOrderedHand] = useState<Card[]>([]);
   const [message, setMessage] = useState('Create a room or join friends with a room code.');
   const [selected, setSelected] = useState<string[]>([]);
+  const [newRoundRank, setNewRoundRank] = useState<Rank>('A');
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -529,7 +530,7 @@ export default function App() {
         </div>
         {!publicState.players.every((player) => player.ready) && <p className="readiness-hint">Waiting for {publicState.players.filter((player) => !player.ready).length} player(s) to get ready.</p>}
       </section>}
-      <section className="table-scene"><div className="table-felt" data-shape={tableShape} data-print={tablePrint}><div className="table-center"><div className="round-rank-indicator">ROUND <b>{publicState.currentRank}</b></div><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== playerId && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
+      <section className="table-scene"><div className="table-felt" data-shape={tableShape} data-print={tablePrint}><div className="table-center"><div className="round-rank-indicator">ROUND <b>{publicState.currentRank}</b></div><div className="pile-stack"><span className="pile-count">{publicState.pileCount}</span><small>CARDS IN THE PILE</small></div>{publicState.latestClaim ? <div className="claim-label">{publicState.latestClaim.count} × {publicState.latestClaim.rank}{' '}<small>CLAIMED</small></div> : <div className="claim-label muted">THE TABLE IS CLEAR</div>}{isMyTurn && publicState.roundDecisionPending && <div className="round-decision-panel"><strong>EVERYONE ELSE PASSED</strong><span>What would you like to do with this pile?</span><button type="button" className="continue-round-button" disabled={busy} onClick={() => request(EVENTS.ROUND_CONTINUE, { roomCode })}>CONTINUE THIS ROUND · {publicState.currentRank}</button><div className="new-round-controls"><label>NEW CLAIM <select value={newRoundRank} onChange={(event) => setNewRoundRank(event.target.value as Rank)}>{RANKS.map((rank) => <option key={rank} value={rank}>{rank}</option>)}</select></label><button type="button" className="new-round-button" disabled={busy} onClick={() => { setSelected([]); request(EVENTS.ROUND_NEW, { roomCode, claimedRank: newRoundRank }); }}>CLEAR PILE & START NEW</button></div></div>}{publicState.latestClaim && isMyTurn && publicState.latestClaim.playerId !== playerId && <button className="challenge" onClick={() => request(EVENTS.CHALLENGE, { roomCode })} disabled={busy}>CALL BLUFF</button>}{isMyTurn && publicState.status === 'playing' && !publicState.roundDecisionPending && <button className="skip-turn" onClick={() => request(EVENTS.SKIP_TURN, { roomCode })} disabled={busy}>SKIP TURN ↷</button>}</div>
         <div className="seats">{displayPlayers.map((p, i) => <div className={`seat seat-${i} ${p.id === playerId ? 'is-you' : ''}`} key={p.id}><div className="avatar">{p.username.slice(0,1).toUpperCase()}</div><b>{p.username}{p.isHost ? ' ★' : ''}</b>{me?.isHost && p.id !== playerId && <button className="seat-remove-player" onClick={() => request(EVENTS.ROOM_REMOVE_PLAYER, { roomCode, playerId: p.id })}>REMOVE</button>}<span>{p.cardCount} cards</span><div className={`mini-hand ${p.id === playerId ? 'is-you-hand' : ''}`} aria-label={`${p.cardCount} face-down cards`}>
           {p.handSlots.map((slot, index) => {
             const total = p.handSlots.length;
@@ -568,7 +569,7 @@ export default function App() {
           <div className="party-confetti" aria-hidden="true">{['🤣','😂','🃏','💀','🤣','😂'].map((emoji, index) => <motion.i key={index} initial={{ opacity: 0, y: 12, x: 0, rotate: 0 }} animate={{ opacity: [0, 1, 0], y: [-5, -48 - (index % 3) * 13], x: [(index - 2.5) * 13, (index - 2.5) * 34], rotate: [0, (index % 2 ? 1 : -1) * 35] }} transition={{ duration: 1.2, delay: .15 + index * .08 }}>{emoji}</motion.i>)}</div>
         </div>}</motion.div></div>}</section>
 
-      {privateState && publicState.status === 'playing' && <section className="hand-panel"><div className="hand-heading"><div><div className="eyebrow">YOUR HAND</div><h2>{orderedHand.length} cards <span>· drag cards to arrange them your way</span></h2><div className="hand-tip">Grab a card and move it left or right. Your opponents see the card backs rearrange.</div></div><div className="play-controls"><div className="round-rank-chip">CLAIM <b>{publicState.currentRank}</b></div><button className="primary" disabled={!selectedCount || !isMyTurn || busy} onClick={play}>Play {selectedCount || ''} cards</button></div></div>
+      {privateState && publicState.status === 'playing' && <section className="hand-panel"><div className="hand-heading"><div><div className="eyebrow">YOUR HAND</div><h2>{orderedHand.length} cards <span>· drag cards to arrange them your way</span></h2><div className="hand-tip">Grab a card and move it left or right. Your opponents see the card backs rearrange.</div></div><div className="play-controls"><div className="round-rank-chip">CLAIM <b>{publicState.currentRank}</b></div><button className="primary" disabled={!selectedCount || !isMyTurn || busy || publicState.roundDecisionPending} onClick={play}>Play {selectedCount || ''} cards</button></div></div>
         <Reorder.Group axis="x" values={orderedHand} onReorder={(next) => { orderedHandRef.current = next; setOrderedHand(next); }} className="hand-cards" as="div" style={{ '--hand-count': orderedHand.length } as CSSProperties}>
           {orderedHand.map((card, index) => {
             const midpoint = (orderedHand.length - 1) / 2;
