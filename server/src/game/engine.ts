@@ -14,7 +14,7 @@ export function createPlayer(username: string, id: string = randomUUID()): GameP
 }
 export function createRoom(host: GamePlayer, code = generateRoomCode(), challengeSeconds = 10): GameRoom {
   if (challengeSeconds < 5 || challengeSeconds > 30) throw new Error('Challenge duration must be between 5 and 30 seconds');
-  return { code, hostId: host.id, status: 'lobby', players: [host], currentPlayerId: null, discardPile: [], latestBatch: null, challengeEndsAt: null, challengeSeconds, winnerId: null, turnDirection: 1, createdAt: Date.now() };
+  return { code, hostId: host.id, status: 'lobby', players: [host], currentPlayerId: null, discardPile: [], latestBatch: null, challengeEndsAt: null, challengeSeconds, currentRank: 'A', roundPlayedPlayerIds: [], winnerId: null, turnDirection: 1, createdAt: Date.now() };
 }
 export function addPlayer(room: GameRoom, player: GamePlayer): void {
   if (room.status !== 'lobby') throw new Error('Game has already started');
@@ -52,6 +52,9 @@ export function reorderHand(room: GameRoom, playerId: string, orderedCardIds: st
 }
 export function playCards(room: GameRoom, playerId: string, cardIds: string[], claimedRank: Rank, now = Date.now()): void {
   assertActiveTurn(room, playerId);
+  acceptPendingWinner(room);
+  if (room.status !== 'playing') return;
+  if (claimedRank !== room.currentRank) throw new Error(`This round requires ${room.currentRank}. You cannot claim ${claimedRank}.`);
   // The player after the latest play may either challenge that play or continue
   // by playing cards. Playing continues the pile and replaces the pending claim.
   // The previous claim is then accepted implicitly (no challenge was called).
@@ -66,6 +69,7 @@ export function playCards(room: GameRoom, playerId: string, cardIds: string[], c
   room.discardPile.push(...cards);
   room.latestBatch = { playerId, cards, claimedRank, createdAt: now };
   room.challengeEndsAt = now + room.challengeSeconds * 1000;
+  markRoundTurn(room, playerId);
   // Give the next player the choice: call bluff on this batch, or play and
   // thereby accept it. This is what allows normal turn progression.
   room.currentPlayerId = nextPlayer(room, playerId);
@@ -73,9 +77,12 @@ export function playCards(room: GameRoom, playerId: string, cardIds: string[], c
 export type SkipTurnResult = { skippedPlayerId: string; skippedPlayerName: string; nextPlayerId: string };
 export function skipTurn(room: GameRoom, playerId: string): SkipTurnResult {
   assertActiveTurn(room, playerId);
+  acceptPendingWinner(room);
+  if (room.status !== 'playing') return { skippedPlayerId: playerId, skippedPlayerName: room.players.find((p) => p.id === playerId)?.username ?? 'Player', nextPlayerId: room.currentPlayerId ?? playerId };
   const player = requirePlayer(room, playerId);
   const nextPlayerId = nextPlayer(room, playerId);
   room.currentPlayerId = nextPlayerId;
+  markRoundTurn(room, playerId);
   // Skipping declines the current player's action, but leaves the latest
   // face-down batch challengeable by the next player in turn order.
   return { skippedPlayerId: player.id, skippedPlayerName: player.username, nextPlayerId };
@@ -83,8 +90,8 @@ export function skipTurn(room: GameRoom, playerId: string): SkipTurnResult {
 export type ChallengeResult = { truthful: boolean; collectorId: string; nextPlayerId: string; collectedCount: number; pileCardCount: number };
 export function resolveChallenge(room: GameRoom, challengerId: string): ChallengeResult {
   if (room.status !== 'playing' || !room.latestBatch || room.challengeEndsAt === null) throw new Error('There is no challenge to resolve');
+  assertActiveTurn(room, challengerId);
   if (challengerId === room.latestBatch.playerId) throw new Error('A player cannot challenge their own play');
-  requirePlayer(room, challengerId);
   const batch = room.latestBatch;
   const pileCardCount = room.discardPile.length;
   const truthful = batch.cards.every((card) => card.rank === batch.claimedRank);
@@ -100,9 +107,39 @@ export function resolveChallenge(room: GameRoom, challengerId: string): Challeng
 export function passChallengeWindow(room: GameRoom, now = Date.now()): void {
   if (!room.latestBatch || room.challengeEndsAt === null) throw new Error('There is no pending challenge window');
   if (now < room.challengeEndsAt) throw new Error('Challenge window has not expired');
-  // The active player already owns the next turn; a skipped turn must not be undone.
   room.latestBatch = null;
   room.challengeEndsAt = null;
+  finishIfWinner(room);
+}
+function acceptPendingWinner(room: GameRoom): void {
+  if (room.latestBatch && room.players.some((player) => player.hand.length === 0)) {
+    room.latestBatch = null;
+    room.challengeEndsAt = null;
+    finishIfWinner(room);
+  }
+}
+const RANK_ORDER: Rank[] = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+function markRoundTurn(room: GameRoom, playerId: string): void {
+  if (!room.roundPlayedPlayerIds.includes(playerId)) room.roundPlayedPlayerIds.push(playerId);
+  if (room.players.length > 0 && room.players.every((player) => room.roundPlayedPlayerIds.includes(player.id))) {
+    const index = RANK_ORDER.indexOf(room.currentRank);
+    room.currentRank = RANK_ORDER[(index + 1) % RANK_ORDER.length];
+    room.roundPlayedPlayerIds = [];
+  }
+}
+export function removePlayer(room: GameRoom, requesterId: string, targetId: string): void {
+  if (requesterId !== room.hostId) throw new Error('Only the host can remove players');
+  if (targetId === room.hostId) throw new Error('The host cannot remove themselves');
+  const index = room.players.findIndex((player) => player.id === targetId);
+  if (index < 0) throw new Error('Player is not in this room');
+  const nextId = room.players.length > 1 ? nextPlayer(room, targetId) : null;
+  const target = room.players[index];
+  room.discardPile.push(...target.hand);
+  if (room.latestBatch?.playerId === targetId) { room.latestBatch = null; room.challengeEndsAt = null; }
+  room.players.splice(index, 1);
+  room.roundPlayedPlayerIds = room.roundPlayedPlayerIds.filter((id) => id !== targetId);
+  if (room.currentPlayerId === targetId) room.currentPlayerId = nextId && room.players.some((player) => player.id === nextId) ? nextId : room.players[0]?.id ?? null;
+  if (room.players.length < 2 && room.status === 'playing') { room.status = 'finished'; room.currentPlayerId = null; }
   finishIfWinner(room);
 }
 function collectPile(room: GameRoom, playerId: string): void {
@@ -150,7 +187,7 @@ export function publicSnapshot(room: GameRoom): PublicGameSnapshot {
   return {
     roomCode: room.code, status: room.status,
     players: room.players.map((p) => ({ id: p.id, username: p.username, avatar: p.avatar, cardCount: p.hand.length, handSlots: completeHandOrder(p).map((id) => `slot:${id}`), selectedHandSlots: completeHandOrder(p).filter((id) => p.selectedCardIds.includes(id)).map((id) => `slot:${id}`), ready: p.ready, connected: p.connected, isHost: p.id === room.hostId })),
-    currentPlayerId: room.currentPlayerId, pileCount: room.discardPile.length,
+    currentPlayerId: room.currentPlayerId, currentRank: room.currentRank, pileCount: room.discardPile.length,
     latestClaim: room.latestBatch ? { playerId: room.latestBatch.playerId, rank: room.latestBatch.claimedRank, count: room.latestBatch.cards.length, createdAt: room.latestBatch.createdAt } : null,
     challengeEndsAt: room.challengeEndsAt, winnerId: room.winnerId
   };
