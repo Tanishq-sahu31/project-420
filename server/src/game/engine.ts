@@ -120,7 +120,7 @@ export type ChallengeResult = { truthful: boolean; collectorId: string; nextPlay
 export function resolveChallenge(room: GameRoom, challengerId: string, now = Date.now()): ChallengeResult {
   if (room.status !== 'playing' || !room.latestBatch || room.challengeEndsAt === null) throw new Error('There is no challenge to resolve');
   if (now >= room.challengeEndsAt) throw new Error('The challenge window has expired');
-  assertActiveTurn(room, challengerId);
+  requirePlayer(room, challengerId);
   if (challengerId === room.latestBatch.playerId) throw new Error('A player cannot challenge their own play');
   const batch = room.latestBatch;
   const pileCardCount = room.discardPile.length;
