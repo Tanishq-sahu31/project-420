@@ -156,7 +156,7 @@ describe('pile collection updates the private hand', () => {
     const claimedRank = originalCard.rank;
     room.currentRank = claimedRank;
     playCards(room, original.id, [originalCard.id], claimedRank, 1000);
-    const result = resolveChallenge(room, challenger.id);
+    const result = resolveChallenge(room, challenger.id, 2000);
 
     expect(result.truthful).toBe(true);
     expect(result.collectorId).toBe(challenger.id);
@@ -179,7 +179,7 @@ describe('pile collection updates the private hand', () => {
 
     room.currentRank = claimedRank;
     playCards(room, bluffer.id, [playedCard.id], claimedRank, 1000);
-    resolveChallenge(room, challenger.id);
+    resolveChallenge(room, challenger.id, 2000);
 
     const privateState = privateSnapshot(room, bluffer.id);
     expect(privateState.hand).toHaveLength(beforeCount);
