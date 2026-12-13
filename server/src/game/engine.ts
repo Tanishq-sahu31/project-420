@@ -152,25 +152,61 @@ function acceptPendingWinner(room: GameRoom): void {
     finishIfWinner(room);
   }
 }
-export function removePlayer(room: GameRoom, requesterId: string, targetId: string): void {
+export type RemovePlayerResult = { removedPlayerId: string; removedPlayerName: string; distributedCardCount: number; burnedCards: Card[] };
+export function removePlayer(room: GameRoom, requesterId: string, targetId: string): RemovePlayerResult {
   if (requesterId !== room.hostId) throw new Error('Only the host can remove players');
   if (targetId === room.hostId) throw new Error('The host cannot remove themselves');
   const index = room.players.findIndex((player) => player.id === targetId);
   if (index < 0) throw new Error('Player is not in this room');
-  const nextId = room.players.length > 1 ? nextPlayer(room, targetId) : null;
   const target = room.players[index];
-  room.discardPile.push(...target.hand);
-  if (room.latestBatch?.playerId === targetId) { room.latestBatch = null; room.challengeEndsAt = null; }
+  const nextId = room.players.length > 1 ? nextPlayer(room, targetId) : null;
+  const cardsToRedistribute = room.status === 'playing' ? [...target.hand] : [];
   room.players.splice(index, 1);
+
+  // Keep an already-played batch in the pile, but close its challenge window
+  // if its author is kicked. Only cards still in the player's hand are shared.
+  if (room.latestBatch?.playerId === targetId) {
+    room.latestBatch = null;
+    room.challengeEndsAt = null;
+  }
+
   room.skippedPlayerIds = room.skippedPlayerIds.filter((id) => id !== targetId);
   if (room.lastPlayerWhoPlayedId === targetId) {
     room.lastPlayerWhoPlayedId = null;
     room.roundDecisionPending = false;
     room.skippedPlayerIds = [];
   }
+
+  let burnedCards: Card[] = [];
+  let distributedCardCount = 0;
+  if (cardsToRedistribute.length && room.players.length) {
+    // Start with the player who would have taken the next turn, then deal
+    // round-robin so every remaining player gets an even share.
+    const startIndex = Math.max(0, room.players.findIndex((player) => player.id === nextId));
+    const recipients = [...room.players.slice(startIndex), ...room.players.slice(0, startIndex)];
+    const shareableCount = cardsToRedistribute.length - (cardsToRedistribute.length % recipients.length);
+    const distributed = cardsToRedistribute.slice(0, shareableCount);
+    burnedCards = cardsToRedistribute.slice(shareableCount);
+    distributed.forEach((card, cardIndex) => {
+      const recipient = recipients[cardIndex % recipients.length];
+      recipient.hand.push(card);
+      recipient.handOrder = [...recipient.handOrder.filter((id) => recipient.hand.some((entry) => entry.id === id)), card.id];
+      distributedCardCount += 1;
+    });
+    recipients.forEach((recipient) => {
+      recipient.handOrder = recipient.hand.map((card) => card.id);
+      recipient.selectedCardIds = recipient.selectedCardIds.filter((id) => recipient.hand.some((card) => card.id === id));
+    });
+  }
+
   if (room.currentPlayerId === targetId) room.currentPlayerId = nextId && room.players.some((player) => player.id === nextId) ? nextId : room.players[0]?.id ?? null;
-  if (room.players.length < 2 && room.status === 'playing') { room.status = 'finished'; room.winnerId = room.players[0]?.id ?? null; room.currentPlayerId = null; }
+  if (room.players.length < 2 && room.status === 'playing') {
+    room.status = 'finished';
+    room.winnerId = room.players[0]?.id ?? null;
+    room.currentPlayerId = null;
+  }
   finishIfWinner(room);
+  return { removedPlayerId: targetId, removedPlayerName: target.username, distributedCardCount, burnedCards };
 }
 function collectPile(room: GameRoom, playerId: string): void {
   const player = requirePlayer(room, playerId);
