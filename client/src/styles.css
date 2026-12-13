@@ -650,3 +650,6 @@
 .video-drag-handle:active{cursor:grabbing}.video-chat-panel{will-change:transform}.seat.is-you .mini-hand{display:none}
 .seat-remove-player:hover,.remove-player-button:hover{filter:brightness(1.2)}
 @media(max-width:700px){.turn-banner{gap:7px;padding:9px}.turn-banner b{margin-left:0;width:100%}.round-rank-chip{font-size:8px}}
+
+.video-tile video.audio-only-video{opacity:0}
+.seat-remove-player{pointer-events:auto;position:relative;z-index:8}
