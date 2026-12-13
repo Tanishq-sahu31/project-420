@@ -56,9 +56,9 @@ export function playCards(room: GameRoom, playerId: string, cardIds: string[], c
   const player = requirePlayer(room, playerId);
   const selected = new Set(cardIds);
   if (cardIds.some((id) => !player.hand.some((card) => card.id === id))) throw new Error('You can only play cards from your own hand');
+  if (claimedRank !== room.currentRank) throw new Error(`This round requires ${room.currentRank}. You cannot claim ${claimedRank}.`);
   acceptPendingWinner(room);
   if (room.status !== 'playing') return;
-  if (claimedRank !== room.currentRank) throw new Error(`This round requires ${room.currentRank}. You cannot claim ${claimedRank}.`);
   // The player after the latest play may either challenge that play or continue
   // by playing cards. Playing continues the pile and replaces the pending claim.
   // The previous claim is then accepted implicitly (no challenge was called).
@@ -88,8 +88,9 @@ export function skipTurn(room: GameRoom, playerId: string): SkipTurnResult {
   return { skippedPlayerId: player.id, skippedPlayerName: player.username, nextPlayerId };
 }
 export type ChallengeResult = { truthful: boolean; collectorId: string; nextPlayerId: string; collectedCount: number; pileCardCount: number };
-export function resolveChallenge(room: GameRoom, challengerId: string): ChallengeResult {
+export function resolveChallenge(room: GameRoom, challengerId: string, now = Date.now()): ChallengeResult {
   if (room.status !== 'playing' || !room.latestBatch || room.challengeEndsAt === null) throw new Error('There is no challenge to resolve');
+  if (now >= room.challengeEndsAt) throw new Error('The challenge window has expired');
   assertActiveTurn(room, challengerId);
   if (challengerId === room.latestBatch.playerId) throw new Error('A player cannot challenge their own play');
   const batch = room.latestBatch;
