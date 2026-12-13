@@ -38,3 +38,12 @@ Skip means “I pass this turn without playing or challenging.” It does not cl
 
 VALIDATION NOTE
 The patch was syntax-checked, but dependency installation timed out in the build environment, so full TypeScript and Vitest execution still needs to be run on the user's Windows machine.
+
+
+ROUND RESET / CONTINUE RULE
+- A skip does not clear the current pile or change its claimed rank.
+- Every time a player plays, the consecutive-pass cycle resets.
+- When every other active player skips after the most recent play, the turn returns to the last player who played.
+- That player must choose to continue the same pile/rank or clear the pile and start a new round with any claimed rank.
+- A player cannot skip again while this decision is waiting or after choosing to continue; they must play or start a new round.
+- Successfully resolving a bluff challenge collects the pile and starts a fresh pile; the next play may choose any rank.
