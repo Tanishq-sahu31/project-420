@@ -52,16 +52,16 @@ export function reorderHand(room: GameRoom, playerId: string, orderedCardIds: st
 }
 export function playCards(room: GameRoom, playerId: string, cardIds: string[], claimedRank: Rank, now = Date.now()): void {
   assertActiveTurn(room, playerId);
+  if (!cardIds.length || cardIds.length > 4 || new Set(cardIds).size !== cardIds.length) throw new Error('Play between 1 and 4 distinct cards');
+  const player = requirePlayer(room, playerId);
+  const selected = new Set(cardIds);
+  if (cardIds.some((id) => !player.hand.some((card) => card.id === id))) throw new Error('You can only play cards from your own hand');
   acceptPendingWinner(room);
   if (room.status !== 'playing') return;
   if (claimedRank !== room.currentRank) throw new Error(`This round requires ${room.currentRank}. You cannot claim ${claimedRank}.`);
   // The player after the latest play may either challenge that play or continue
   // by playing cards. Playing continues the pile and replaces the pending claim.
   // The previous claim is then accepted implicitly (no challenge was called).
-  if (!cardIds.length || cardIds.length > 4 || new Set(cardIds).size !== cardIds.length) throw new Error('Play between 1 and 4 distinct cards');
-  const player = requirePlayer(room, playerId);
-  const selected = new Set(cardIds);
-  if (cardIds.some((id) => !player.hand.some((card) => card.id === id))) throw new Error('You can only play cards from your own hand');
   const cards = player.hand.filter((card) => selected.has(card.id));
   player.hand = player.hand.filter((card) => !selected.has(card.id));
   player.handOrder = player.handOrder.filter((id) => !selected.has(id));
@@ -112,7 +112,8 @@ export function passChallengeWindow(room: GameRoom, now = Date.now()): void {
   finishIfWinner(room);
 }
 function acceptPendingWinner(room: GameRoom): void {
-  if (room.latestBatch && room.players.some((player) => player.hand.length === 0)) {
+  const lastPlayer = room.latestBatch ? room.players.find((player) => player.id === room.latestBatch!.playerId) : undefined;
+  if (room.latestBatch && lastPlayer?.hand.length === 0) {
     room.latestBatch = null;
     room.challengeEndsAt = null;
     finishIfWinner(room);
@@ -139,7 +140,7 @@ export function removePlayer(room: GameRoom, requesterId: string, targetId: stri
   room.players.splice(index, 1);
   room.roundPlayedPlayerIds = room.roundPlayedPlayerIds.filter((id) => id !== targetId);
   if (room.currentPlayerId === targetId) room.currentPlayerId = nextId && room.players.some((player) => player.id === nextId) ? nextId : room.players[0]?.id ?? null;
-  if (room.players.length < 2 && room.status === 'playing') { room.status = 'finished'; room.currentPlayerId = null; }
+  if (room.players.length < 2 && room.status === 'playing') { room.status = 'finished'; room.winnerId = room.players[0]?.id ?? null; room.currentPlayerId = null; }
   finishIfWinner(room);
 }
 function collectPile(room: GameRoom, playerId: string): void {
