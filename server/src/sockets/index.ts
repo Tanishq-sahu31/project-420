@@ -64,14 +64,24 @@ export function registerSocketHandlers(io: Server): void {
       const input = z.object({ roomCode: z.string(), playerId: z.string().min(1) }).parse(raw);
       const { room, playerId } = getRoomAndPlayer(socket);
       if (input.roomCode !== room.code) throw new Error('Room mismatch');
-      removePlayer(room, playerId, input.playerId);
+      const result = removePlayer(room, playerId, input.playerId);
       const removedSocketId = playerSockets.get(input.playerId);
       const removedSocket = removedSocketId ? io.sockets.sockets.get(removedSocketId) : undefined;
       removedSocket?.leave(room.code);
-      if (removedSocket) { removedSocket.data.roomCode = undefined; removedSocket.data.playerId = undefined; removedSocket.emit('room:removed', { roomCode: room.code, message: 'The host removed you from this room.' }); }
+      if (removedSocket) {
+        removedSocket.data.roomCode = undefined;
+        removedSocket.data.playerId = undefined;
+        removedSocket.emit('room:removed', { roomCode: room.code, message: 'The host removed you from this room.' });
+      }
       playerSockets.delete(input.playerId);
       leaveMediaPeerBySocket(io, room.code, removedSocketId);
       broadcastRoom(io, room);
+      if (result.burnedCards.length) {
+        io.to(room.code).emit('game:kick-reveal', { playerName: result.removedPlayerName, cards: result.burnedCards, durationMs: 2000 });
+        setTimeout(() => io.to(room.code).emit('game:kick-reveal-ended'), 2000).unref?.();
+      }
+      removedSocket?.disconnect(true);
+      io.to(room.code).emit('game:player-kicked', { playerName: result.removedPlayerName, distributedCardCount: result.distributedCardCount });
       return { ok: true };
     }));
     socket.on(EVENTS.ROOM_READY, (raw, ack) => safeAck(ack, () => {
