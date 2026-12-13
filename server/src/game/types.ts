@@ -21,7 +21,9 @@ export type GameRoom = {
   challengeEndsAt: number | null;
   challengeSeconds: number;
   currentRank: Rank;
-  roundPlayedPlayerIds: string[];
+  lastPlayerWhoPlayedId: string | null;
+  skippedPlayerIds: string[];
+  roundDecisionPending: boolean;
   winnerId: string | null;
   turnDirection: 1 | -1;
   createdAt: number;
