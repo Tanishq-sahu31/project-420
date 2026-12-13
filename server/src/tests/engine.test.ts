@@ -266,6 +266,43 @@ describe('pile collection updates the private hand', () => {
   });
 });
 
+describe('host kick redistribution', () => {
+  it('shares a kicked player's hand evenly in turn order and burns only the remainder', () => {
+    const room = startedRoom();
+    const kicked = room.players[1];
+    const kickedCards = [...kicked.hand];
+    const otherPlayers = room.players.filter((player) => player.id !== kicked.id);
+    const before = new Map(otherPlayers.map((player) => [player.id, player.hand.length]));
+    const result = removePlayer(room, room.hostId, kicked.id);
+
+    expect(room.players.map((player) => player.id)).not.toContain(kicked.id);
+    expect(result.distributedCardCount + result.burnedCards.length).toBe(kickedCards.length);
+    expect(result.burnedCards).toHaveLength(kickedCards.length % otherPlayers.length);
+    expect(result.distributedCardCount).toBe(kickedCards.length - result.burnedCards.length);
+    const gains = otherPlayers.map((player) => player.hand.length - before.get(player.id)!);
+    expect(Math.max(...gains) - Math.min(...gains)).toBeLessThanOrEqual(1);
+    const retainedIds = room.players.flatMap((player) => player.hand.map((card) => card.id));
+    expect(new Set(retainedIds).size).toBe(retainedIds.length);
+    expect(kickedCards.every((card) => retainedIds.includes(card.id) || result.burnedCards.some((burned) => burned.id === card.id))).toBe(true);
+  });
+
+  it('does not redistribute cards while removing a lobby player', () => {
+    const room = createRoom(createPlayer('Host', 'host'), 'LOBBY1');
+    const guest = createPlayer('Guest', 'guest');
+    addPlayer(room, guest);
+    const result = removePlayer(room, 'host', 'guest');
+    expect(result.distributedCardCount).toBe(0);
+    expect(result.burnedCards).toHaveLength(0);
+  });
+
+  it('advances the turn when the kicked player was due to play', () => {
+    const room = startedRoom();
+    room.currentPlayerId = 'B';
+    removePlayer(room, 'A', 'B');
+    expect(room.currentPlayerId).toBe('C');
+  });
+});
+
 describe('host moderation', () => {
   it('allows only the host to remove another player', () => {
     const room = startedRoom();
