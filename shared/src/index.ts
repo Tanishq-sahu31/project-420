@@ -19,6 +19,8 @@ export type PublicGameSnapshot = {
   currentPlayerId: string | null;
   currentRank: Rank;
   pileCount: number;
+  roundDecisionPending: boolean;
+  roundLeaderId: string | null;
   latestClaim: { playerId: string; rank: Rank; count: number; createdAt: number } | null;
   challengeEndsAt: number | null;
   winnerId: string | null;
