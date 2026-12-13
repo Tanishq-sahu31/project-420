@@ -630,3 +630,23 @@
   .seat-1 .mini-hand,.seat-3 .mini-hand{width:min(130px,24vw);height:54px}
   .seat-1 .mini-hand i,.seat-3 .mini-hand i{width:22px;height:34px}
 }
+
+
+/* Multiplayer polish: unmistakable active-turn banner and host controls. */
+.turn-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 4px;padding:11px 15px;border:1px solid #63775b;border-radius:8px;background:linear-gradient(100deg,#17271d,#101a14);color:#dfe8d7;box-shadow:0 6px 18px #0004}
+.turn-banner strong{font:800 12px 'DM Mono',monospace;letter-spacing:.12em;color:#e8d19e}
+.turn-banner>span:not(.turn-pulse){font-size:11px;color:#aebba9}.turn-banner b{margin-left:auto;font:800 10px 'DM Mono',monospace;color:#d9bd83;letter-spacing:.08em}
+.turn-banner.is-mine{border-color:#d4b477;box-shadow:0 0 18px #d4b47720}.turn-pulse{width:9px;height:9px;border-radius:50%;background:#a4d27e;box-shadow:0 0 0 4px #a4d27e22}
+.round-rank-indicator,.round-rank-chip{display:flex;align-items:center;gap:8px;font:800 9px 'DM Mono',monospace;letter-spacing:.12em;color:#aebba9}
+.round-rank-indicator b,.round-rank-chip b{font:800 17px 'Playfair Display',serif;color:#e9cf96}.round-rank-chip{padding:9px 12px;border:1px solid #65785e;border-radius:6px;background:#142118}
+.remove-player-button,.seat-remove-player{border:1px solid #9a5e57;background:#3b211f;color:#ffd3cb;border-radius:4px;padding:5px 8px;font:800 8px 'DM Mono',monospace;letter-spacing:.06em;cursor:pointer}
+.remove-player-button{margin-left:8px}.seat-remove-player{margin-top:2px;padding:3px 6px}
+.winner-celebration{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 30px;border:1px solid #e8cb8c;border-radius:16px;background:radial-gradient(circle at 50% 0%,#70532b,#18251b 75%);box-shadow:0 0 45px #e7c47a55,0 18px 55px #000b;overflow:hidden;min-width:min(330px,80vw)}
+.winner-crown{font-size:44px;color:#f3d58d;text-shadow:0 0 20px #ffe2a0}.winner-celebration strong{font:800 clamp(20px,3vw,32px) 'Playfair Display',serif;color:#fff0c6;text-align:center}
+.winner-celebration>span{font:900 10px 'DM Mono',monospace;letter-spacing:.16em;color:#e6c47e}.winner-celebration>small{font:700 8px 'DM Mono',monospace;letter-spacing:.12em;color:#bdc8ad}
+.winner-confetti{position:absolute;inset:0;pointer-events:none}.winner-confetti i{position:absolute;left:50%;top:60%;font-style:normal;font-size:22px}
+.video-join-options{display:grid;gap:7px;margin-top:10px}.video-join-options .video-join-button{width:100%;margin:0}.video-join-options .audio-only{background:#1d382b;color:#d8edce;border-color:#7da36c}
+.video-drag-handle{display:inline-flex;align-items:center;gap:6px;margin-bottom:9px;padding:5px 8px;border:1px dashed #819071;border-radius:5px;color:#c9d6bd;font:800 8px 'DM Mono',monospace;letter-spacing:.1em;cursor:grab;touch-action:none;user-select:none}
+.video-drag-handle:active{cursor:grabbing}.video-chat-panel{will-change:transform}.seat.is-you .mini-hand{display:none}
+.seat-remove-player:hover,.remove-player-button:hover{filter:brightness(1.2)}
+@media(max-width:700px){.turn-banner{gap:7px;padding:9px}.turn-banner b{margin-left:0;width:100%}.round-rank-chip{font-size:8px}}
