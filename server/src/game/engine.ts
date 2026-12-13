@@ -82,6 +82,7 @@ export type SkipTurnResult = { skippedPlayerId: string; skippedPlayerName: strin
 export function skipTurn(room: GameRoom, playerId: string): SkipTurnResult {
   assertActiveTurn(room, playerId);
   if (room.roundDecisionPending) throw new Error('Choose whether to continue or start a new round first');
+  if (room.lastPlayerWhoPlayedId === playerId && room.discardPile.length > 0) throw new Error('You must play cards or start a new round after everyone else passes');
   acceptPendingWinner(room);
   if (room.status !== 'playing') return { skippedPlayerId: playerId, skippedPlayerName: room.players.find((p) => p.id === playerId)?.username ?? 'Player', nextPlayerId: room.currentPlayerId ?? playerId };
   const player = requirePlayer(room, playerId);
@@ -110,6 +111,7 @@ export function startNewRound(room: GameRoom, playerId: string, claimedRank: Ran
   room.latestBatch = null;
   room.challengeEndsAt = null;
   room.currentRank = claimedRank;
+  requirePlayer(room, playerId).selectedCardIds = [];
   room.lastPlayerWhoPlayedId = null;
   room.skippedPlayerIds = [];
   room.roundDecisionPending = false;
