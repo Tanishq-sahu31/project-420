@@ -100,8 +100,7 @@ export function resolveChallenge(room: GameRoom, challengerId: string): Challeng
 export function passChallengeWindow(room: GameRoom, now = Date.now()): void {
   if (!room.latestBatch || room.challengeEndsAt === null) throw new Error('There is no pending challenge window');
   if (now < room.challengeEndsAt) throw new Error('Challenge window has not expired');
-  const lastPlayerId = room.latestBatch.playerId;
-  room.currentPlayerId = nextPlayer(room, lastPlayerId);
+  // The active player already owns the next turn; a skipped turn must not be undone.
   room.latestBatch = null;
   room.challengeEndsAt = null;
   finishIfWinner(room);
