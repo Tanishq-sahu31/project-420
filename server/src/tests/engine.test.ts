@@ -39,7 +39,7 @@ describe('custom challenge rules', () => {
     const falseClaim = card.rank === 'K' ? 'Q' : 'K';
     room.currentRank = falseClaim;
     playCards(room, 'A', [card.id], falseClaim, 1000);
-    const result = resolveChallenge(room, 'B');
+    const result = resolveChallenge(room, 'B', 2000);
     expect(result.truthful).toBe(false);
     expect(result.collectorId).toBe('A');
     expect(result.nextPlayerId).toBe('B');
@@ -50,7 +50,7 @@ describe('custom challenge rules', () => {
     const card = original.hand[0];
     room.currentRank = card.rank;
     playCards(room, 'A', [card.id], card.rank, 1000);
-    const result = resolveChallenge(room, 'B');
+    const result = resolveChallenge(room, 'B', 2000);
     expect(result.truthful).toBe(true);
     expect(result.collectorId).toBe('B');
     expect(result.nextPlayerId).toBe('A');
