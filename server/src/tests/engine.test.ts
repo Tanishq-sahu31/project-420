@@ -126,6 +126,7 @@ describe('consecutive skips and round choice', () => {
     skipTurn(room, 'B');
     skipTurn(room, 'C');
     continueRound(room, 'A');
+    expect(() => skipTurn(room, 'A')).toThrow('You must play cards or start a new round');
     expect(room.roundDecisionPending).toBe(false);
     expect(room.currentRank).toBe('J');
     expect(room.discardPile).toHaveLength(2);
