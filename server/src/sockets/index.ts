@@ -123,9 +123,9 @@ export function registerSocketHandlers(io: Server): void {
       const { room } = getRoomAndPlayer(socket);
       let peers = mediaPeers.get(room.code);
       if (!peers) { peers = new Set<string>(); mediaPeers.set(room.code, peers); }
-      const existingPeers = [...peers].filter((id) => id !== socket.id);
+      const existingPeers = [...peers].filter((id) => id !== socket.id).map((peerId) => ({ peerId, playerId: io.sockets.sockets.get(peerId)?.data.playerId as string | undefined }));
       peers.add(socket.id);
-      socket.to(room.code).emit('rtc:peer-joined', { peerId: socket.id });
+      socket.to(room.code).emit('rtc:peer-joined', { peerId: socket.id, playerId: socket.data.playerId });
       return { peers: existingPeers };
     }));
     socket.on('rtc:signal', (raw, ack) => safeAck(ack, () => {
@@ -134,7 +134,7 @@ export function registerSocketHandlers(io: Server): void {
       const peers = mediaPeers.get(room.code);
       const target = io.sockets.sockets.get(input.to);
       if (!peers?.has(socket.id) || !peers.has(input.to) || !target || target.data.roomCode !== room.code) throw new Error('Media peer is not available in this room');
-      io.to(input.to).emit('rtc:signal', { from: socket.id, description: input.description, candidate: input.candidate });
+      io.to(input.to).emit('rtc:signal', { from: socket.id, playerId: socket.data.playerId, description: input.description, candidate: input.candidate });
       return { delivered: true };
     }));
     socket.on('rtc:media-state', (raw) => {
