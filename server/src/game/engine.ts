@@ -140,6 +140,11 @@ export function removePlayer(room: GameRoom, requesterId: string, targetId: stri
   if (room.latestBatch?.playerId === targetId) { room.latestBatch = null; room.challengeEndsAt = null; }
   room.players.splice(index, 1);
   room.roundPlayedPlayerIds = room.roundPlayedPlayerIds.filter((id) => id !== targetId);
+  if (room.players.length > 0 && room.players.every((player) => room.roundPlayedPlayerIds.includes(player.id))) {
+    const rankIndex = RANK_ORDER.indexOf(room.currentRank);
+    room.currentRank = RANK_ORDER[(rankIndex + 1) % RANK_ORDER.length];
+    room.roundPlayedPlayerIds = [];
+  }
   if (room.currentPlayerId === targetId) room.currentPlayerId = nextId && room.players.some((player) => player.id === nextId) ? nextId : room.players[0]?.id ?? null;
   if (room.players.length < 2 && room.status === 'playing') { room.status = 'finished'; room.winnerId = room.players[0]?.id ?? null; room.currentPlayerId = null; }
   finishIfWinner(room);
