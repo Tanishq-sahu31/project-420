@@ -96,11 +96,14 @@ describe('consecutive skips and round choice', () => {
     const room = threePlayerJRoom();
     const a = room.players[0];
     playCards(room, 'A', a.hand.slice(0, 3).map((card) => card.id), 'J', 1000);
+    playCards(room, 'B', [room.players[1].hand[0].id], 'J', 2000);
+    skipTurn(room, 'C');
+    playCards(room, 'A', [a.hand[0].id], 'J', 3000);
     skipTurn(room, 'B');
     skipTurn(room, 'C');
     expect(room.currentPlayerId).toBe('A');
     expect(room.roundDecisionPending).toBe(true);
-    expect(room.discardPile).toHaveLength(3);
+    expect(room.discardPile).toHaveLength(5);
   });
 
   it('resets the pass cycle when another player plays, then offers A the decision on the next full pass', () => {
@@ -109,8 +112,8 @@ describe('consecutive skips and round choice', () => {
     const b = room.players[1];
     const c = room.players[2];
     playCards(room, 'A', a.hand.slice(0, 2).map((card) => card.id), 'J', 1000);
-    playCards(room, 'B', [b.hand[0].id], 'J', 2000);
-    skipTurn(room, 'C');
+    skipTurn(room, 'B');
+    playCards(room, 'C', [c.hand[0].id], 'J', 2000);
     playCards(room, 'A', [a.hand[0].id], 'J', 3000);
     skipTurn(room, 'B');
     skipTurn(room, 'C');
