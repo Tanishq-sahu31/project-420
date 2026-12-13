@@ -1,0 +1,27 @@
+name: Project 420 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --include=dev
+      - name: Run game tests
+        run: npm test
+      - name: Typecheck workspaces
+        run: npm run typecheck
+      - name: Build all workspaces
+        run: npm run build
